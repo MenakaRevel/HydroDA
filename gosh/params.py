@@ -44,9 +44,9 @@ def map_dimension():
     lines=f.readlines()
     f.close()
     #-------
-    nx     = int(filter(None, re.split(" ",lines[0]))[0])
-    ny     = int(filter(None, re.split(" ",lines[1]))[0])
-    gsize  = float(filter(None, re.split(" ",lines[3]))[0])
+    nx     = int(list(filter(None, re.split(" ",lines[0])))[0])
+    ny     = int(list(filter(None, re.split(" ",lines[1])))[0])
+    gsize  = float(list(filter(None, re.split(" ",lines[3])))[0])
     return nx,ny,gsize
 
 def experiment():

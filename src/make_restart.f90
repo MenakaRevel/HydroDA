@@ -400,7 +400,7 @@ if(ios==0)then
 end if
 close(35)
 write(82,*) "done restart file at:",fname
-print*, "---> restart ", fname
+!print*, "---> restart ", fname
 close(82)
 ! deallocate
 deallocate(xa,rivlen,rivwth,rivhgt,fldhgt)

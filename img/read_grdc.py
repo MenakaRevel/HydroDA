@@ -198,7 +198,7 @@ def get_loc_v394(gid):
   
   return ix,iy
 #--
-def get_grdc_loc_v396(name,fname="/cluster/data6/menaka/CaMa-Flood_v4/map/glb_15min/grdc_loc.txt"):
+def get_grdc_loc_v396(name,fname="/storage/revelnil/CaMa-Flood_v4/map/glb_15min/GRDC_alloc.txt"):
   #--ask the river name and a or b
   #  all locations
   #grdc = pm.CaMa_dir() + "/map/glb_15min/grdc_loc.txt"
@@ -214,18 +214,20 @@ def get_grdc_loc_v396(name,fname="/cluster/data6/menaka/CaMa-Flood_v4/map/glb_15
   #---
   for line in lines[1::]:
     #print line
-    line    = filter(None, re.split(";",line))
+    line    = list(filter(None, re.split(" ", line)))
     #print line
     grdc_id = line[0]
     river   = line[1].strip()
-    station = line[2].strip()
-    ix      = int(line[3])-1
-    iy      = int(line[4])-1
-    ix2     = int(line[5])
+    station = grdc_id #line[2].strip()
+    ix      = int(line[8])-1
+    iy      = int(line[9])-1
+    area    = float(line[5])
+    ix2     = int(line[10])
     #print river
-    if ix2 != -9999:
-        continue
-    if river == name:
+    # if ix2 != -9999:
+    #     continue
+    # if river == name:
+    if area > 2000000.0:
         id_list.append(grdc_id)
         station_loc.append(station)
         x_list.append(ix)
@@ -252,7 +254,7 @@ def get_grdc_latlon_v396(name):
   #---
   for line in lines[1::]:
     #print line
-    line    = filter(None, re.split(";",line))
+    line    = list(filter(None, re.split(";", line)))
     #print line
     grdc_id = line[0]
     river   = line[1].strip()
@@ -312,16 +314,48 @@ def get_grdc_station_v396(name,fname="/cluster/data6/menaka/CaMa-Flood_v4/map/gl
     grdc_id = line[0]
     river   = line[1].strip()
     station = line[2].strip()
-    ix1     = int(line[3])-1
-    iy1     = int(line[4])-1
-    ix2     = int(line[5])
+    ix1     = int(line[9])-1
+    iy1     = int(line[10])-1
+    ix2     = int(line[11])
     #print river
     if ix2 != -9999:
         ix2 = ix2-1
-    iy2     = int(line[6])
+    iy2     = int(line[12])
     if iy2 != -9999:
         iy2 = iy2-1
     if station == name:
+        return ix1,iy1,ix2,iy2
+#--
+def get_grdc_id_v396(id,fname="/cluster/data6/menaka/CaMa-Flood_v4/map/glb_15min/grdc_loc.txt"):
+  #--ask the river name and a or b
+  #  all locations
+  #grdc = pm.CaMa_dir() + "/map/glb_15min/grdc_loc.txt"
+  # grdc = pm.CaMa_dir() + "/map/"+pm.mapname()+"/grdc_loc.txt"
+  f = open(fname,"r")
+  lines = f.readlines()
+  f.close()
+
+  station_loc = []
+  x_list      = []
+  y_list      = []
+  #---
+  for line in lines[1::]:
+    #print line
+    line    = list(filter(None, re.split(" ", line)))
+    #print line
+    grdc_id = line[0]
+    river   = line[1].strip()
+    station = line[2].strip()
+    ix1     = int(line[8])-1
+    iy1     = int(line[9])-1
+    ix2     = int(line[10])
+    #print river
+    if ix2 != -9999:
+        ix2 = ix2-1
+    iy2     = int(line[11])
+    if iy2 != -9999:
+        iy2 = iy2-1
+    if int(grdc_id) == int(id):
         return ix1,iy1,ix2,iy2
 #------------
 def grdc_dis(grdc_id,syear,eyear,smon=1,emon=12,sday=1,eday=31):
@@ -335,17 +369,17 @@ def grdc_dis(grdc_id,syear,eyear,smon=1,emon=12,sday=1,eday=31):
   iid=grdc_id
   # read grdc q
   # grdc ="/cluster/data6/menaka/GRDC_2019/"+iid+"_Q_Day.Cmd.txt"
-  grdc ="/cluster/data7/menaka/GRDC_2021/"+iid+"_Q_Day.Cmd.txt" # updated GRDC 2021
+  # grdc ="/cluster/data7/menaka/GRDC_2021/"+iid+"_Q_Day.Cmd.txt" # updated GRDC 2021
+  grdc ="/storage/tiwaria6/Data/Discharge_GRDC/RAW/All/"+iid+"_Q_Day.Cmd.txt" # mizu @ MSU
   if not os.path.exists(grdc):
       return np.ones([last],np.float32)*-9999.0
   else:
-      f = open(grdc,"r")
-      lines = f.readlines()
-      f.close()
+      with open(grdc,"r",encoding='utf-8', errors='replace') as f:
+          lines = f.readlines()
       dis = {}
       for line in lines[37::]:
-        line     = filter(None, re.split(";",line))
-        yyyymmdd = filter(None, re.split("-",line[0]))
+        line     = list(filter(None, re.split(";",line)))
+        yyyymmdd = list(filter(None, re.split("-",line[0])))
         yyyy     = int(yyyymmdd[0])
         mm       = int(yyyymmdd[1])
         dd       = int(yyyymmdd[2])
@@ -363,7 +397,7 @@ def grdc_dis(grdc_id,syear,eyear,smon=1,emon=12,sday=1,eday=31):
       last=(last_dt-start_dt).days + 1
       Q=[]
       for day in np.arange(start,last):
-        target_dt=start_dt+datetime.timedelta(days=day)
+        target_dt=start_dt+datetime.timedelta(days=int(day))
         if (target_dt.year,target_dt.month,target_dt.day) in dis.keys():
           Q.append(dis[target_dt.year,target_dt.month,target_dt.day])
         else:

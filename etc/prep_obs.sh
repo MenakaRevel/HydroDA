@@ -10,23 +10,24 @@
 #==
 USER=`whoami`
 
-# import virtual environment
-source ~/.bashrc
-source ~/.bash_conda
+# # import virtual environment
+# source ~/.bashrc
+# source ~/.bash_conda
 
-source activate pydef
+# source activate pydef
 
-which python
+# which python
 
 # OMP Settings
 NCPUS=10
 export OMP_NUM_THREADS=$NCPUS
 
 # cd $PBS_O_WORKDIR
-cd "/cluster/data6/menaka/HydroDA/etc"
+# cd "/cluster/data6/menaka/HydroDA/etc"
 
-python prep_SWOT_obs.py $NCPUS
+# python prep_SWOT_obs.py $NCPUS
+python prep_obs.py $NCPUS
 
 wait
 
-conda deactivate
+# conda deactivate

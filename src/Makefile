@@ -8,7 +8,7 @@ make_restart
 # Suffix
 .SUFFIXES : .f90
 .f90:
-	$(FC) ${FFLAGS} ${INC} ${LIB} $^ -o $@
+	$(FC) ${FFLAGS} ${INC} $^ -o $@ ${LIB}
 
 # commands
 all: $(TARGETS)

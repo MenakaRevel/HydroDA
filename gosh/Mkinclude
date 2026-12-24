@@ -1,11 +1,40 @@
+# ## Fortran Compiler
+# FC  = ifort
+# 
+# # Compiler options
+# #FFLAGS = -O3 -warn all -assume byterecl -heap-arrays -nogen-interfaces
+# #FFLAGS = -O3 -assume byterecl -heap-arrays -nogen-interfaces -mcmodel=large -fPIC -shared-intel -g -traceback -lpthread -mkl -parallel
+# FFLAGS = -O3 -assume byterecl -heap-arrays -nogen-interfaces -mcmodel=large -fPIC -shared-intel -g -traceback -lpthread -qmkl=parallel -parallel
+# 
+# ## include library
+# INC = -I/opt/intel/include -I/opt/local/include
+# LIB = -L/opt/intel/lib -L/opt/intel/mkl/lib -L/opt/local/lib
+
+
+#==========================================================
+# gfortran
+#==========================================================
 ## Fortran Compiler
-FC  = ifort
+FC  = gfortran
 
 # Compiler options
-#FFLAGS = -O3 -warn all -assume byterecl -heap-arrays -nogen-interfaces
-#FFLAGS = -O3 -assume byterecl -heap-arrays -nogen-interfaces -mcmodel=large -fPIC -shared-intel -g -traceback -lpthread -mkl -parallel
-FFLAGS = -O3 -assume byterecl -heap-arrays -nogen-interfaces -mcmodel=large -fPIC -shared-intel -g -traceback -lpthread -qmkl=parallel -parallel
+FFLAGS = -O3 -fbacktrace -g -fPIC  -Wall -mcmodel=large -ffree-line-length-none -fcheck=all -finit-real=nan #-fopenmp #-fno-automatic -fcheck=all #-finit-real=nan
 
-## include library
-INC = -I/opt/intel/include -I/opt/local/include
-LIB = -L/opt/intel/lib -L/opt/intel/mkl/lib -L/opt/local/lib
+# If using OpenMP
+#FFLAGS += -fopenmp
+
+# If large arrays are needed
+#FFLAGS += -mcmodel=large
+
+# include library
+INC = -I/usr/include -I/usr/local/include 
+
+## library linking
+LIB = -L/usr/lib -L/usr/local/lib -L/lib64 \
+      -Wl,-rpath,/lib64 \
+      -l:liblapack.so.3 \
+      -l:libblas.so.3 \
+      -lgomp \
+      -lpthread \
+      #-lm \
+      -ldl

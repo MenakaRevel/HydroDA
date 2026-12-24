@@ -113,6 +113,9 @@ def initial(): #used
     # inflation parameter
     mkdir("inflation")
 
+    # innovation
+    mkdir("innovation")
+
     # observations folder
     # inside the assim_out folder
     # mkdir("assim_out/obs") # no need as a softlink is made

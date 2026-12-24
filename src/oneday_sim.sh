@@ -49,25 +49,17 @@ cal=${11}
 
 opt=${12}
 
-# corrupt=${13}
-
 DA_dir=${13}
 
-# echo "looptype" $looptype
 #=================================================
-#cd ${CAMADIR}/gosh
-#ens_num=$(printf '%03d' $(($runens*$manens)))
-# pwd
-# echo ${CAMADIR}
-# echo $EXP_DIR
 # years,months,dates in arranged digit
 ar_year=$in_year
 ar_month=$in_month
 ar_date=$in_date
 #----
-if [ $looptype = "true" ];then
+if [ "$looptype" = "true" ]; then
 	ar_ens="T"$ens_num
-elif [ $looptype = "open" ];then
+elif [ "$looptype" = "open" ]; then
 	ar_ens="C"$ens_num
 else
 	ar_ens="A"$ens_num
@@ -79,17 +71,17 @@ fi
 BASE=$CAMADIR                         #   CaMa-Flood directory
 PWDD=${BASE}/etc/reservoir_operation
 
-OUTBASE="$EXP_DIR/CaMa_out"    		   #   base for output => CaMa_out
+OUTBASE="$EXP_DIR/CaMa_out"           #   base for output => CaMa_out
 INBASE="../../CaMa_in"                #   base for input => CaMa_in
-
-# echo $BASE
 
 #*** 0b. Set dynamic library if needed
 export IFORTLIB="/opt/intel/lib:/opt/intel/mkl/lib"
-export HDF5LIB="/opt/local/hdf5-1.10.5/lib"
-export DYLD_LIBRARY_PATH="${IFORTLIB}:${DYLD_LIBRARY_PATH}"
+export HDF5LIB="/opt/local/hdf5/lib"
+export DYLD_LIBRARY_PATH="${HDF5LIB}:${IFORTLIB}:${DYLD_LIBRARY_PATH}"
 
 #*** 0c. OpenMP thread number
+# cpunums=6 #96 #48 #64 #32
+# echo "OMP_NUM_THREADS: $cpunums"
 export OMP_NUM_THREADS=$cpunums       # OpenMP cpu num
 
 #================================================
@@ -110,272 +102,149 @@ LOGOUT="./log_CaMa.txt"                     # standard log output
 #*** 1b. Model physics option
 DT=86400                                    # base DT (modified in physics loop by LADPSTP)
 LADPSTP=".TRUE."                            # .TRUE. for adaptive time step
-
-LFPLAIN=".TRUE."                            # .TRUE. to activate floodplain storage
-LKINE=".FALSE."                             # .TRUE. to use kinematic wave equation
-LFLDOUT=".TRUE."                            # .TRUE. to activate floodplain discharge
 LPTHOUT=".FALSE."                           # .TRUE. to activate bifurcation flow, mainly for delta simulation
 LDAMOUT=".FALSE."                           # .TRUE. to activate reservoir operation (under development)
-LDAMYBY=".FALSE."                           # .TRUE. to use Year-By-Year dam activation scheme. .False. for All-reservoirs-in scheme
-LiVnorm=".FALSE."                           # .TRUE. to use Noemal Volume as initial reservoir storage. False for zero-additional storage.
-if [ $opt = "bif" ] || [ $opt = "all" ];then
-     LPTHOUT=".TRUE."                       # .TRUE. to activate bifurcation flow, mainly for delta simulation
+LDAMYBY=".FALSE."                           # .TRUE. to use Year-By-Year dam activation scheme
+LiVnorm=".FALSE."                           # .TRUE. to use Normal Volume as initial reservoir storage
+
+if [ "$opt" = "bif" ] || [ "$opt" = "all" ]; then
+     LPTHOUT=".TRUE."
 fi
-# LDAMOUT=".FALSE."                           # .TRUE. to activate reservoir operation (under development)
-if [ $opt = "dam" ] || [ $opt = "all" ];then
-     LDAMOUT=".TRUE."                       # .TRUE. to activate reservoir operation (under development)
+if [ "$opt" = "dam" ] || [ "$opt" = "all" ]; then
+     LDAMOUT=".TRUE."
 fi
-# CDAMFILE="${PWDD}/sample_data/damparam_amz_6min_8dams.csv"  # this is new for reservoir operation scheme
 
 #============================
 #*** 1c. simulation time
-# simulation for spinup is 1 day
-#YSTA=2004                                   # start year ( from YSTA / Jan  1st _ 00:00)
-#YEND=2004                                   # end   year (until YEND / Dec 31st _ 24:00)
-SPINUP=1                                     # [0]: zero-storage start, [1]: from restart file
-NSP=0                                        # spinup repeat time
+SPINUP=1                                    # [0]: zero-storage start, [1]: from restart file
+NSP=0                                       # spinup repeat time
 
 
 #============================
 #*** 1d. spinup setting
 
 #* input restart file
-LRESTART=".TRUE." # see (3) set each year   # TRUE. to use restart initial condition
-#CRESTSTO=""      # see (3) set each year   # input restart FIle
-# restart file is definied dynamicall
-if [ $looptype = "true" ];then
-	CRESTSTO=$INBASE"/restart/true/restart"$ar_year$ar_month$ar_date"T000.bin" #restart file name
-elif [ $looptype = "open" ];then
-	CRESTSTO=$INBASE"/restart/open/restart"$ar_year$ar_month$ar_date"C"$ens_num".bin" #restart file name
+LRESTART=".TRUE."                           # .TRUE. to use restart initial condition
+if [ "$looptype" = "true" ]; then
+	CRESTSTO=$INBASE"/restart/true/restart"$ar_year$ar_month$ar_date"T000.bin"
+elif [ "$looptype" = "open" ]; then
+	CRESTSTO=$INBASE"/restart/open/restart"$ar_year$ar_month$ar_date"C"$ens_num".bin"
 else
-	CRESTSTO=$INBASE"/restart/assim/restart"$ar_year$ar_month$ar_date"A"$ens_num".bin" #restart file name
+	CRESTSTO=$INBASE"/restart/assim/restart"$ar_year$ar_month$ar_date"A"$ens_num".bin"
 fi
-# echo $CRESTSTO
-LSTOONLY=".TRUE."                          # .TRUE. for storage only restart (for assimilation)
-
+LSTOONLY=".TRUE."                           # .TRUE. for storage only restart (for assimilation)
+LRESTDBL=".FALSE."
 
 #* output restart file
 CRESTDIR="./"                               # output restart file directory
 CVNREST="restart"                           # output restart file prefix
 LRESTCDF=".FALSE."                          # .TRUE. to use netCDF restart file
-LRESTDBL=".FALSE."                          # .TRUE. for binary restart double precision, This is new !!
-IFRQ_RST="0"                                # output restat frequency.
+IFRQ_RST="0"                                # output restart frequency.
                                             # [0]: only at last time, [1,2,3,...,24] hourly restart, [30]: monthly restart
 
 #============================
 #*** 1e. river map & topography
-FMAP="${BASE}/map/${mapname}"                # map directory
+FMAP="${BASE}/map/${mapname}"               # map directory
 
 # Dam Parameter File
-CDAMFILE="${FMAP}/dam_param.csv"             # dam parameter list
+CDAMFILE="${FMAP}/dam_param.csv"            # dam parameter list
 
 #----- for plain binary map input
 #** basic topography
-LMAPCDF=".FALSE."                            # .TRUE. for netCDF map
-CNEXTXY="${FMAP}/nextxy.bin"                 # downstream xy (river network map)
-CGRAREA="${FMAP}/ctmare.bin"                 # unit-catchment area   [m2]
-CELEVTN="${FMAP}/elevtn.bin"                 # channel top elevation [m]
-CNXTDST="${FMAP}/nxtdst.bin"                 # downstream distance   [m]
-CRIVLEN="${FMAP}/rivlen.bin"                 # channel length        [m]
-CFLDHGT="${FMAP}/fldhgt.bin"                 # floodplain elevation profile (height above 'elevtn') [m]
-# if [ $corrupt = 4 ] || [ $corrupt = 5 ];then
-#      CFLDHGT="${FMAP}/fldhgt_corrupt.bin"   # floodplain elevation profile [m] (corrupted)
-# fi
+LMAPCDF=".FALSE."                           # .TRUE. for netCDF map
+CNEXTXY="${FMAP}/nextxy.bin"                # downstream xy (river network map)
+CGRAREA="${FMAP}/ctmare.bin"                # unit-catchment area   [m2]
+CELEVTN="${FMAP}/elevtn.bin"                # channel top elevation [m]
+CNXTDST="${FMAP}/nxtdst.bin"                # downstream distance   [m]
+CRIVLEN="${FMAP}/rivlen.bin"                # channel length        [m]
+CFLDHGT="${FMAP}/fldhgt.bin"                # floodplain elevation profile (height above 'elevtn') [m]
+
 #** channel parameter
-###CRIVWTH=${FMAP}/rivwth.bin"                # channel width [m] (empirical power-low)
-CRIVWTH="${FMAP}/rivwth_gwdlr.bin"            # channel width [m] (GWD-LR + filled with empirical)
-# if [ $corrupt = 2 ] || [ $corrupt = 5 ];then
-#      CRIVWTH="${FMAP}/rivwth_corrupt.bin"   # channel width [m] (Corrupted rivwth)
-# fi
-CRIVHGT="${FMAP}/rivhgt.bin"                  # channel depth [m] (empirical power-low)
-if [ $cal = "yes" ];then
-  CRIVHGT="${FMAP}/rivhgt_Xudong.bin"         # channel depth [m] (Xudong et al,. 2022)
-elif [ $cal = "corrupt" ];then
-  CRIVHGT="${FMAP}/rivhgt_corrupt.bin"        # channel depth [m] (Corrupted rivhgt simple)
+CRIVWTH="${FMAP}/rivwth_gwdlr.bin"          # channel width [m] (GWD-LR + filled with empirical)
+CRIVHGT="${FMAP}/rivhgt.bin"                # channel depth [m] (empirical power-low)
+if [ "$cal" = "yes" ]; then
+  CRIVHGT="${FMAP}/rivhgt_Xudong.bin"       # channel depth [m] (Xudong et al., 2022)
+elif [ "$cal" = "corrupt" ]; then
+  CRIVHGT="${FMAP}/rivhgt_corrupt.bin"      # channel depth [m] (Corrupted rivhgt simple)
 fi
-# if [ $corrupt = 1 ] || [ $corrupt = 5 ];then
-#      CRIVHGT="${FMAP}/rivhgt_corrupt.bin"   # channel depth [m] (Corrupted rivhgt)
-# fi
-CRIVMAN="${FMAP}/rivman.bin"                  # manning coefficient river (The one in flood plain is a global parameter; set $PMANFLD below.)
-# if [ $corrupt = 3 ] || [ $corrupt = 5 ];then
-#      CRIVMAN="${FMAP}/rivman_corrupt.bin"   # manning coefficient river (Corrupted rivman)
-# fi
-#if [ $looptype = "true" ] ; then
-#    CRIVMAN="${INBASE}/assim_out/rivman/rivmanTRUE.bin"
-#    #CRIVMAN="${FMAP}/rivmanTRUE.bin"
-#else
-#    CRIVMAN="${INBASE}/assim_out/rivman/rivmanCORR.bin"
-#    #CRIVMAN="${FMAP}/rivmanCORR.bin"
-#fi
-# echo $CRIVMAN
+CRIVMAN="${FMAP}/rivman.bin"                # manning coefficient river
 
 #** bifurcation channel info
-CPTHOUT="${FMAP}/bifprm.txt"                  #   bifurcation channel list
+CPTHOUT="${FMAP}/bifprm.txt"                # bifurcation channel list
 
 
 #============================
 #*** 1f. forcing setting
-CDIMINFO="${FMAP}/diminfo_test-1deg.txt"      # dimention information file
-CINPMAT="${FMAP}/inpmat_test-1deg.bin"        # runoff input matrix for interporlation
-#CDIMINFO="${FMAP}/diminfo_test-15min_nc.txt" # dimention information file
-#CINPMAT=${FMAP}/inpmat_test-15min_nc.bin     # runoff input matrix for interporlation
-#CDIMINFO="${FMAP}/diminfo_test-15min.txt"    # dimention information file
-#CINPMAT=${FMAP}/inpmat_test-15min.bin        # runoff input matrix for interporlation
-IFRQ_INP="24"                                 # input forcing frequency: [1,2,3,...,24] hour
-DROFUNIT="86400000"        # [mm/day->m/s]    # runoff unit conversion
-# runoff weigth matrix depend on runoff data
-if [ $runname = "E2O" ] ; then
-     CDIMINFO="${FMAP}/diminfo-15min.txt"     # dimention information file
-     CINPMAT="${FMAP}/inpmat-15min.bin"       # runoff input matrix for interporlation
-     DROFUNIT="86400000"    # [mm/day->m/s]   # runoff unit conversion
-elif [ $runname = "ECMWF000" ];then 
-    CDIMINFO="${FMAP}/diminfo-15min.txt"      # dimention information file
-    CINPMAT="${FMAP}/inpmat-15min.bin"        # runoff input matrix for interporlation
-     DROFUNIT="86400000"   # [mm/day->m/s]    # runoff unit conversion
-elif [ $runname = "ECMWF050" ] ; then 
-     CDIMINFO="${FMAP}/diminfo-15min.txt"     # dimention information file
-     CINPMAT="${FMAP}/inpmat-15min.bin"       # runoff input matrix for interporlation
-     DROFUNIT="86400000"   # [mm/day->m/s]    # runoff unit conversion
-elif [ $runname = "ERA20CM" ] ; then 
-     CDIMINFO="${FMAP}/diminfo-1deg.txt"      # dimention information file
-     CINPMAT="${FMAP}/inpmat-1deg.bin"        # runoff input matrix for interporlation
-     DROFUNIT="1000"       # [mm/day->m/s]    # runoff unit conversion
-elif [ $runname = "ELSE_KIM2009" ] ; then 
-     CDIMINFO="${FMAP}/diminfo-1deg.txt"      # dimention information file
-     CINPMAT="${FMAP}/inpmat-1deg.bin"        # runoff input matrix for interporlation
-     DROFUNIT="86400000"   # [mm/day->m/s]    # runoff unit conversion
-elif [ $runname = "VIC_BC_old" ] ; then 
-     CDIMINFO="${FMAP}/diminfo-15min.txt"     # dimention information file
-     CINPMAT="${FMAP}/inpmat-15min.bin"       # runoff input matrix for interporlation
-     DROFUNIT="86400000"   # [mm/day->m/s]    # runoff unit conversion
-elif [ $runname = "VIC_BC" ] ; then 
-     CDIMINFO="${FMAP}/diminfo-05min.txt"     # dimention information file
-     CINPMAT="${FMAP}/inpmat-05min.bin"       # runoff input matrix for interporlation
-     DROFUNIT="86400000"   # [mm/day->m/s]    # runoff unit conversion
-elif [ $runname = "isimip3a" ] ; then 
-     CDIMINFO="${FMAP}/diminfo-30min.txt"     # dimention information file
-     CINPMAT="${FMAP}/inpmat-30min.bin"       # runoff input matrix for interporlation
-     DROFUNIT="1000"       # [mm/day->m/s]    # runoff unit conversion
-elif [ ${runname} = "ERA5" ] ; then 
-     CDIMINFO="${FMAP}/diminfo-06min.txt"     # dimention information file
-     CINPMAT="${FMAP}/inpmat-06min.bin"       # runoff input matrix for interporlation
-     DROFUNIT="86400"      # [m/day->m/s]     # runoff unit conversion
-fi 
+CDIMINFO="${FMAP}/diminfo_test-1deg.txt"    # dimension information file
+CINPMAT="${FMAP}/inpmat_test-1deg.bin"      # runoff input matrix for interpolation
+IFRQ_INP="24"                               # input forcing frequency: [1,2,3,...,24] hour
+DROFUNIT="86400000"        # [mm/day->m/s]  # runoff unit conversion
 
-# # if [ $runname = "E2O" ];then
-# #      DROFUNIT="86400000"   # [mm/day->m/s]  # runoff unit conversion
-# # elif [ $runname = "ECMWF000" ];then
-# #      DROFUNIT="86400000"   # [mm/day->m/s]  # runoff unit conversion
-# # elif [ $runname = "ECMWF050" ];then
-# #      DROFUNIT="86400000"   # [mm/day->m/s]  # runoff unit conversion
-# # elif [ $runname = "ERA20CM" ];then
-# #      DROFUNIT="1000"       # [mm/day->m/s]  # runoff unit conversion
-# # elif [ $runname = "ELSE_KIM2009" ];then
-# #      DROFUNIT="86400000"   # [mm/day->m/s]  # runoff unit conversion
-# # elif [ $runname = "VIC_BC_old" ];then
-# #      DROFUNIT="86400000"   # [mm/day->m/s]  # runoff unit conversion
-# # elif [ $runname = "VIC_BC" ];then
-# #      DROFUNIT="86400000"   # [mm/day->m/s]  # runoff unit conversion
-# # elif [ $runname = "isimip3a" ];then
-# #      DROFUNIT="1000"       # [mm/day->m/s]  # runoff unit conversion
-# # elif [ $runname = "ERA5" ];then
-# #      DROFUNIT="86400"      # [m/day->m/s]   # runoff unit conversion
-# # fi
+# runoff weight matrix depends on runoff data
+if [ "$runname" = "E2O" ] ; then
+     CDIMINFO="${FMAP}/diminfo-15min.txt"
+     CINPMAT="${FMAP}/inpmat-15min.bin"
+     DROFUNIT="86400000"    # [mm/day->m/s]
+elif [ "$runname" = "ECMWF000" ]; then 
+     CDIMINFO="${FMAP}/diminfo-15min.txt"
+     CINPMAT="${FMAP}/inpmat-15min.bin"
+     DROFUNIT="86400000"    # [mm/day->m/s]
+elif [ "$runname" = "ECMWF050" ] ; then 
+     CDIMINFO="${FMAP}/diminfo-15min.txt"
+     CINPMAT="${FMAP}/inpmat-15min.bin"
+     DROFUNIT="86400000"    # [mm/day->m/s]
+elif [ "$runname" = "ERA20CM" ] ; then 
+     CDIMINFO="${FMAP}/diminfo-1deg.txt"
+     CINPMAT="${FMAP}/inpmat-1deg.bin"
+     DROFUNIT="1000"        # [mm/day->m/s]
+elif [ "$runname" = "ELSE_KIM2009" ] ; then 
+     CDIMINFO="${FMAP}/diminfo-1deg.txt"
+     CINPMAT="${FMAP}/inpmat-1deg.bin"
+     DROFUNIT="86400000"    # [mm/day->m/s]
+elif [ "$runname" = "VIC_BC_old" ] ; then 
+     CDIMINFO="${FMAP}/diminfo-15min.txt"
+     CINPMAT="${FMAP}/inpmat-15min.bin"
+     DROFUNIT="86400000"    # [mm/day->m/s]
+elif [ "$runname" = "VIC_BC" ] ; then 
+     CDIMINFO="${FMAP}/diminfo-05min.txt"
+     CINPMAT="${FMAP}/inpmat-05min.bin"
+     DROFUNIT="86400000"    # [mm/day->m/s]
+elif [ "$runname" = "isimip3a" ] ; then 
+     CDIMINFO="${FMAP}/diminfo-30min.txt"
+     CINPMAT="${FMAP}/inpmat-30min.bin"
+     DROFUNIT="1000"        # [mm/day->m/s]
+elif [ "${runname}" = "ERA5" ] ; then 
+     CDIMINFO="${FMAP}/diminfo-06min.txt"
+     CINPMAT="${FMAP}/inpmat-06min.bin"
+     DROFUNIT="86400"       # [m/day->m/s]
+fi 
 
 #----- for plain binary runoff forcing
 LINPCDF=".FALSE."                           # true for netCDF runoff
-LINTERP=".TRUE."                            # .TRUE. to interporlate with input matrix
-LINTERPCDF=".FALSE."                        # .TRUE. to use netCDF input matrix
-#CROFDIR="${BASE}/inp/test_1deg/runoff/"     # runoff directory
-#CROFPRE="Roff____"                          # runoff prefix/suffix  
-#CROFSUF=".one"                              #   $(CROFPRE)YYYYMMDD$(CROFSUF)
-#CROFDIR="/cluster/data6/menaka/SWOTDA_vRunoff_EmpPatch/CaMa_in/E2O/Roff"     # runoff directory
-CROFPRE="Roff__"                          # runoff prefix/suffix
-#CROFSUF="001.one"
-if [ $looptype = "true" ];then
-	CROFDIR="${INBASE}/CaMa_in/$runname/Roff_TRUE"    #   runoff directory
+LINTERP=".TRUE."                            # .TRUE. to interpolate with input matrix
+CROFPRE="Roff__"                            # runoff prefix
+if [ "$looptype" = "true" ]; then
+	CROFDIR="${INBASE}/CaMa_in/$runname/Roff_TRUE"    # runoff directory
 	CROFSUF="T000.one" 
 else
-	CROFDIR="${INBASE}/$runname/Roff"    #   runoff directory
+	CROFDIR="${INBASE}/$runname/Roff"                 # runoff directory
 	CROFSUF="${ens_num}.one" 
 fi
 
-###** sub-surface runoff scheme (not available with plain binary runoff)
-LROSPLIT=".FALSE."                          # .TRUE. for sub-surface runoff
-###CSUBDIR="NONE"                              # sub-surface runoff directory
-###CSUBPRE="NONE"                              # sub-surface runoff prefix/suffix  
-###CSUBSUF="NONE"                              #   $(PREFIX)YYYYMMDD$(SUFFIX)
-
-#----- for netCDF runoff forcing ###
-###LINPCDF=".TRUE."                              # true for netCDF runoff
-###LINTERP=".TRUE."                              # .TRUE. to interporlate with input matrix
-###LINTERPCDF=".FALSE."                          # .TRUE. to use netCDF input matrix
-###CROFDIR="${BASE}/inp/test_15min_nc/"          # runoff directory
-###CROFPRE="e2o_ecmwf_wrr2_glob15_day_Runoff_"   # runoff prefix/suffix  
-###CROFCDF=""     # see (3) set each year        # netCDF runoff file
-###CVNROF="Runoff"                               # netCDF runoff    variable name
-###CVNSUB=""                                     # netCDF runoffsub variable name
-###SYEARIN=""     # see (3) set each year        #   netCDF runoff file, start date
-###SMONIN=""      # see (3) set each year
-###SDAYIN=""      # see (3) set each year
-###SHOURIN=""     # see (3) set each year
-
-
-
-###** groundwater delay (not available in plain binary runoff/map)
-LGDWDLY=".FALSE."                           # .TRUE. to actuvate groundwater delay
-#CGDWDLY=""                                 # ground water delay map
-
-###** mean sea level
-LMEANSL=".FALSE."                           # .TRUE. to use mean sea level data
-#CMEANSL=""                                 # mean sea level map
-
-#----- for netCDF map input 
-###LMAPCDF=".TRUE."                         # .TRUE. for netCDF map
-###CRIVCLINC=""                             # netCDF topography map
-###CRIVPARNC=""                             # netCDF river parameters
-###CMEANSLNC=""                             # netCDF mean sea level
-
-
-#============================
-#*** 1g. Dynamic Boundary Sea Level (not default)
-LSEALEV=".FALSE."                           # .TRUE. to activate dynamic sea level 
-###LSEALEVCDF=".FALSE."
-###CSEALEVDIR="NONE"                        # Sea level boundary DIRECTORY
-###CSEALEVPRE="NONE"                        # Sea level boundary PREFIX
-###CSEALEVSUF="NONE"                        # Sea level boundary SUFFIX
-###CSEALEVCDF="NONE"                        # * Sea level netCDF file name
-###CVNSEALEV="sealev"                       # * Sea Level netCDF variable name
-###SYEARSL=1                                # * netCDF sea level start year
-###SMONSL=1                                 # * netCDF sea level start year
-###SDAYSL=1                                 # * netCDF sea level start year
-###SHOURSL=0                                # * netCDF sea level start year
-###NSTATIONS=1                              # sea level data points
-###CSLMAP="NONE"                            # sea level sta->XY conversion table
-
 #============================
 #*** 1h. Output Settings 
-LOUTPUT=".TRUE."                            # .TRUE. to use CaMa-Flood standard output
 IFRQ_OUT=24                                 # output frequency: [1,2,3,...,24] hour
 
 LOUTCDF=".FALSE."                           # .TRUE. netCDF output, .FALSE. plain binary output
 COUTDIR="./"                                # output directory 
-CVARSOUT="sfcelv,outflw"
-# CVARSOUT="rivout,rivsto,sfcelv,outflw,storge,fldout,fldsto,daminf,damsto,flddph,fldare" # list output variable (comma separated)
-# CVARSOUT="rivout,rivsto,rivdph,rivvel,fldout,fldsto,flddph,fldfrc,fldare,sfcelv,outflw,storge,pthflw,pthout,maxsto,maxflw,maxdph" # list output variable (comma separated)
-#CVARSOUT="outflw,storge,fldfrc,maxdph,flddph" # list output variable (comma separated)
-#CVARSOUT="rivout,rivsto,rivdph,rivvel,fldout,fldsto,flddph,fldfrc,fldare,sfcelv,outflw,storge,pthflw,pthout,maxsto,maxflw,maxdph,damsto,daminf" # list output variable (comma separated)    # dam variables are added!!!!
-#CVARSOUT="flddph,outflw,daminf,damsto,rivdph" # list output variable (comma separated)    # dam variables are added!!!!
-
-
-COUTTAG=""  # see (3) set each year         #   output tag $(COUTDIR)/$(VARNAME)$(OUTTAG).bin
+CVARSOUT="sfcelv,outflw,flddph"                    # list output variable (comma separated)
+COUTTAG=""  # see (3) set each year         # output tag $(COUTDIR)/$(VARNAME)$(OUTTAG).bin
 
 ##### Model Parameters ################
 PMANRIV="0.03D0"                            # manning coefficient river
 PMANFLD="0.10D0"                            # manning coefficient floodplain
-PCADP="0.7"                                 # satety coefficient for CFL condition
+PCADP="0.7"                                 # safety coefficient for CFL condition
 PDSTMTH="10000.D0"                          # downstream distance at river mouth [m]
-
 
 
 #================================================
@@ -386,7 +255,6 @@ mkdir -p ${RDIR}
 cd ${RDIR}
 
 #*** 2b. for new simulation, remove old files in running directory
-
 if [ ${SPINUP} -eq 0 ]; then
   rm -rf ${RDIR}/????-sp*
   rm -rf ${RDIR}/*.bin
@@ -401,25 +269,13 @@ else
 fi
 
 #================================================
-# (3) For each simulation year, modify setting
-#--  loop 1-day simulation from $YSTART to $YEND
+# (3) Set 1-day simulation dates
 YSTA=$in_year
 ISP=1           ## spinup count
-IYR=${YSTA}     ## curent year
+IYR=${YSTA}     ## current year
 CYR=`printf %04d ${IYR}`
 
-#*** 3a. modify restart setting
-#if [ ${SPINUP} -eq 0 ];then
-#  LRESTART=".FALSE."                  ## from zero storage
-#  CRESTSTO=""
-#else
-#  LRESTART=".TRUE."
-#  CRESTSTO=$CRESTSTO
-##    CRESTSTO="${CVNREST}${CYR}010100.bin"   ## from restart file
-##    CRESTSTO="${CVNREST}${CYR}010100.nc"    ## from restart file
-#fi
-
-#*** 3b. update start-end year
+#*** 3b. update start-end date
 SYEAR=$in_year
 SMON=$in_month
 SDAY=$in_date
@@ -435,13 +291,6 @@ ln -sf $PROG $EXE
 #*** 3c. update input / output file data
 CSYEAR=`printf %04d ${SYEAR}`
 COUTTAG=${CSYEAR}                  # output file tag
-
-# CROFCDF="${CROFDIR}/${CROFPRE}${CSYEAR}.nc"  # input netCDF runoff file
-# # CROFCDF="${CROFDIR}/${CROFPRE}${CSYEAR}${CROFSUF}.nc"  # input netCDF runoff file
-# SYEARIN=$IYR
-# SMONIN=1
-# SDAYIN=1
-# SHOURIN=0
 
 #================================================
 # (4) Create NAMELIST for simulation year
@@ -459,7 +308,7 @@ LRESTART = ${LRESTART}                 ! true: initial condition from restart fi
 LSTOONLY = ${LSTOONLY}                 ! true: storage only restart (mainly for data assimilation)
 /
 &NDIMTIME
-CDIMINFO = "${CDIMINFO}"               ! text file for dimention information
+CDIMINFO = "${CDIMINFO}"               ! text file for dimension information
 DT       = ${DT}                       ! time step length (sec)
 IFRQ_INP = ${IFRQ_INP}                 ! input forcing update frequency (hour)
 /
@@ -499,11 +348,6 @@ CRIVWTH    = "${CRIVWTH}"              ! channel width
 CRIVHGT    = "${CRIVHGT}"              ! channel depth
 CRIVMAN    = "${CRIVMAN}"              ! river manning coefficient
 CPTHOUT    = "${CPTHOUT}"              ! bifurcation channel table
-CGDWDLY    = "${CGDWDLY}"              ! Groundwater Delay Parameter
-CMEANSL    = "${CMEANSL}"              ! mean sea level
-CRIVCLINC  = "${CRIVCLINC}"            ! * river map netcdf
-CRIVPARNC  = "${CRIVPARNC}"            ! * river parameter netcdf (width, height, manning, ground water delay)
-CMEANSLNC  = "${CMEANSLNC}"            ! * mean sea level netCDF
 /
 EOF
 
@@ -513,14 +357,13 @@ cat >> ${NMLIST} << EOF
 CRESTSTO = "${CRESTSTO}"               ! restart file
 CRESTDIR = "${CRESTDIR}"               ! restart directory
 CVNREST  = "${CVNREST}"                ! restart variable name
-LRESTCDF = ${LRESTCDF}                 ! * true for netCDF restart file
-LRESTDBL = ${LRESTDBL}                 ! * true for double precision binary restart  !! This is new
+LRESTCDF = ${LRESTCDF}                 ! * true for netCDF restart file (double precision)
+LRESTDBL = ${LRESTDBL}
 IFRQ_RST = ${IFRQ_RST}                 ! restart write frequency (1-24: hour, 0:end of run)
 /
 EOF
 
 #*** 4. forcing
-if [ ${LINPCDF} = ".FALSE." ]; then
 cat >> ${NMLIST} << EOF
 &NFORCE
 LINPCDF  = ${LINPCDF}                  ! true for netCDF runoff
@@ -533,67 +376,31 @@ CROFSUF  = "${CROFSUF}"                ! runoff             input suffix
 /
 EOF
 
-elif [ ${LINPCDF} = ".TRUE." ]; then
-cat >> ${NMLIST} << EOF
-&NFORCE
-LINPCDF  = ${LINPCDF}                  ! true for netCDF runoff
-LINTERP  = ${LINTERP}                  ! true for runoff interpolation using input matrix
-CINPMAT  = "${CINPMAT}"                ! input matrix file name
-DROFUNIT = ${DROFUNIT}                 ! runoff unit conversion
-CROFCDF  = "${CROFCDF}"                ! * netCDF input runoff file name
-CVNROF   = "${CVNROF}"                 ! * netCDF input runoff variable name
-SYEARIN  = ${SYEARIN}                  ! * netCDF input start year
-SMONIN   = ${SMONIN}                   ! * netCDF input start year
-SDAYIN   = ${SDAYIN}                   ! * netCDF input start year
-SHOURIN  = ${SHOURIN}                  ! * netCDF input start year
-/
-EOF
-
-fi # (if LINPCDF)
-
 #*** 5. outputs
 cat >> ${NMLIST} << EOF
 &NOUTPUT
 COUTDIR  = "${COUTDIR}"                ! OUTPUT DIRECTORY
-CVARSOUT = "${CVARSOUT}"               ! Comma-separated list of output variables to save 
+CVARSOUT = "${CVARSOUT}"               ! Comma-separated list of output variables to save
 COUTTAG  = "${COUTTAG}"                ! Output Tag Name for each experiment
 LOUTVEC  = .FALSE.                     ! TRUE FOR VECTORIAL OUTPUT, FALSE FOR NX,NY OUTPUT
-LOUTCDF  = ${LOUTCDF}                  ! * true for netcdf outptu false for binary
-NDLEVEL  = 0                           ! * NETCDF DEFLATION LEVEL 
+LOUTCDF  = ${LOUTCDF}                  ! * true for netcdf output false for binary
+NDLEVEL  = 0                           ! * NETCDF DEFLATION LEVEL
 IFRQ_OUT = ${IFRQ_OUT}                 ! output data write frequency (hour)
 /
 EOF
 
-#*** Opt. Reservoir Operation
+#*** Opt. Reservoir Operation (only written when LDAMOUT is active)
+if [ "${LDAMOUT}" = ".TRUE." ]; then
 cat >> ${NMLIST} << EOF
 &NDAMOUT
 CDAMFILE = "${CDAMFILE}"               ! Reservoir Parameter File
 LDAMTXT  = .TRUE.                      ! True for text-based reservoir data output
 LDAMH22  = .FALSE.                     ! True to use Hanazaki 2022 dam scheme. (False for Yamazaki&Funato scheme)
-LDAMYBY  = ${LDAMYBY}                  ! .TRUE. to use Year-By-Year dam activation scheme. .False. for All-reservoirs-in scheme
-LiVnorm  = ${LiVnorm}                  ! .TRUE. to use Normal Volume as initial reservoir storage. False for zero-additional storage.
+LDAMYBY  = ${LDAMYBY}                  ! .TRUE. to use Year-By-Year dam activation scheme
+LiVnorm  = ${LiVnorm}                  ! .TRUE. to use Normal Volume as initial reservoir storage
 /
 EOF
-
-
-#### 6. sea level (optional) 
-#cat >> ${NMLIST} << EOF
-#&NBOUND
-#LSEALEVCDF =  ${LSEALEVCDF}            ! * true : netCDF sea level boundary
-#CSEALEVDIR = "${CSEALEVDIR}"           ! Sea level boundary DIRECTORY
-#CSEALEVPRE = "${CSEALEVPRE}"           ! Sea level boundary PREFIX
-#CSEALEVSUF = "${CSEALEVSUF}"           ! Sea level boundary SUFFIX
-#CSEALEVCDF = "${CSEALEVCDF}"           ! * Sea level netCDF file name
-#CVNSEALEV  = "${CVNSEALEV}"            ! * Sea Level netCDF variable name
-#SYEARSL    = ${SYEARSL}                ! * netCDF sea level start year
-#SMONSL     = ${SMONSL}                 ! * netCDF sea level start year
-#SDAYSL     = ${SDAYSL}                 ! * netCDF sea level start year
-#SHOURSL    = ${SHOURSL}                ! * netCDF sea level start year
-#NSTATIONS  = ${NSTATIONS}              ! sea level data points
-#CSLMAP     = "${CSLMAP}                ! station to XY conversion table
-#IFRQ_SL    = ${IFRQ_SL}                ! sea level boundary update frequency (min)
-#/
-#EOF
+fi
 
 #================================================
 # (5) Execute main program
@@ -602,7 +409,7 @@ echo "start: ${SYEAR}" `date`  >> log.txt
 time ./${EXE}                  >> log.txt 
 echo "end:   ${SYEAR}" `date`  >> log.txt
 
-mv ${LOGOUT} log_CaMa-${CYR}.txt
+cat "${LOGOUT}" >> log_CaMa-${CYR}.txt
 
 # move restart file
 RYR=`printf %04d ${EYEAR}`

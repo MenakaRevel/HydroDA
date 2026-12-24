@@ -75,14 +75,14 @@ def get_HydroWeb():
 		num     = line[0]
 		station = line[1]
 		riv     = re.split("_",station)[1]
-		lon     = float(line[2])
-		lat     = float(line[3])
-		ix      = int(line[4])
-		iy      = int(line[5])
+		lon     = float(line[3])
+		lat     = float(line[4])
+		ix      = int(line[16])
+		iy      = int(line[17])
 		eledif  = float(line[7])
-		EGM08   = float(line[8])
-		EGM96   = float(line[9])
-		sat     = line[10].split()[0]
+		EGM08   = float(line[18])
+		EGM96   = float(line[19])
+		sat     = line[5].split()[0]
 		# print (riv,station,sat)
 		#------
 		lname.append(station)
@@ -94,18 +94,22 @@ def get_HydroWeb():
 		satellite.append(sat)
 	return lname, xlist, ylist, leledf, lEGM08, lEGM96, satellite
 #########################
-def read_HydroWeb(yyyy,mm,dd,name,EGM08,EGM96,eledf=0.0):
+def read_HydroWeb(yyyy,mm,dd,name,EGM08,EGM96,eledf=0.0,HydroWeb_dir="/home/revelnil/DATA/waterlevel/Hydroweb/river"):
 	target_dt=datetime.date(int(yyyy),int(mm),int(dd))
-	HydroWeb_dir="/cluster/data6/menaka/HydroWeb"
+	# HydroWeb_dir="/cluster/data6/menaka/HydroWeb"
 	#print name
 	lwse=[]
 	wseo=-9999.0
+	erro=-9999.0
 	#--read HydroWeb data
-	iname=HydroWeb_dir+"/data/hydroprd_"+name+".txt"
+	# iname=HydroWeb_dir+"/river/hydroprd_"+name+".txt"
+	iname=HydroWeb_dir+"/hydroprd_"+name+".txt"
 	# print (iname)
 	with open(iname,"r") as f_hyd:
 		l_hyd=f_hyd.readlines()
-	for ll_hyd in l_hyd[33::]:
+	for ll_hyd in l_hyd[1::]:
+		if ll_hyd[0] == "#":
+			continue
 		ll_hyd = re.split(" ",ll_hyd)
 		ll_hyd = list(filter(None, ll_hyd))
 		date = ll_hyd[0]
@@ -114,12 +118,14 @@ def read_HydroWeb(yyyy,mm,dd,name,EGM08,EGM96,eledf=0.0):
 		mon  = int(date[1])
 		day  = int(date[2])
 		wse  = float(ll_hyd[2]) + EGM08 - EGM96 + eledf
+		err  = float(ll_hyd[3])
 		lwse.append(wse)
 		now  = datetime.date(year,mon,day)
 		# print (yyyy, mm, dd)
 		# print ("data:", year,mon,day,wse)
 		if now == target_dt:
 			wseo=wse
+			erro=err
 	if wseo==-9999.0:
 		mean_wse=-9999.0
 		std_wse=-9999.0
@@ -127,7 +133,7 @@ def read_HydroWeb(yyyy,mm,dd,name,EGM08,EGM96,eledf=0.0):
 		mean_wse=np.mean(np.array(lwse))
 		std_wse=np.std(np.array(lwse))
 	# print (yyyy, mm, dd, wseo, mean_wse, std_wse)
-	return wseo, mean_wse, std_wse
+	return wseo, mean_wse, std_wse, erro
 #########################
 def HydroWeb_data(yyyy,mm,dd):
 	lname =[]
@@ -137,6 +143,7 @@ def HydroWeb_data(yyyy,mm,dd):
 	m_wse =[]
 	s_wse =[]
 	l_sat =[]
+	l_err =[]
 	lstan, xcods, ycods, leledif, lEGM08, lEGM96, satellite = get_HydroWeb()
 	pnum=len(lstan)
 	# print (pnum)
@@ -144,7 +151,7 @@ def HydroWeb_data(yyyy,mm,dd):
 		# # == read relevant observation data ==
 		# if pm.obs_name() == "HydroWeb":
 		# 	# == for HydroWeb data ==
-		wseo, mean_wse, std_wse = read_HydroWeb(yyyy,mm,dd,lstan[point],lEGM08[point],lEGM96[point])#,leledif[point])
+		wseo, mean_wse, std_wse, erro = read_HydroWeb(yyyy,mm,dd,lstan[point],lEGM08[point],lEGM96[point])#,leledif[point])
 		# else:
 		# 	wseo, mean_wse, std_wse = read_HydroWeb(yyyy,mm,dd,lname[point],lEGM08[point],lEGM96[point],leledif[point])
 		# print (point, wseo)
@@ -161,7 +168,8 @@ def HydroWeb_data(yyyy,mm,dd):
 		m_wse.append(mean_wse)
 		s_wse.append(std_wse)
 		l_sat.append(sat)
-	return xlist, ylist, l_wse, m_wse, s_wse, l_sat
+		l_err.append(erro)
+	return xlist, ylist, l_wse, m_wse, s_wse, l_sat, l_err
 ####################################
 # virtual SWOT
 #########################
@@ -233,7 +241,8 @@ def vswot_data(yyyy,mm,dd):
 				m_wse.append(SWOTmean[iy,ix])
 				s_wse.append(SWOTstd[iy,ix])
 				l_sat.append("SWOT")
-	return xlist, ylist, l_wse, m_wse, s_wse, l_sat
+				l_err.append(obs_err)
+	return xlist, ylist, l_wse, m_wse, s_wse, l_sat, l_err
 ####################################
 def calc_stat_SWOT(syear,eyear):
 	"""calculate statistics of SWOT data"""
@@ -503,13 +512,13 @@ def write_txt(inputlist):
 	target_dt=datetime.date(int(yyyy),int(mm),int(dd))
 	txtfile=dir0+"/"+yyyy+mm+dd+".txt"
 	if obs_name() == "HydroWeb":
-		xlist, ylist, l_wse, m_wse, s_wse, l_sat = HydroWeb_data(yyyy,mm,dd)
+		xlist, ylist, l_wse, m_wse, s_wse, l_sat, l_err = HydroWeb_data(yyyy,mm,dd)
 	if obs_name() == "vSWOT":
-		xlist, ylist, l_wse, m_wse, s_wse, l_sat = vswot_data(yyyy,mm,dd) 
+		xlist, ylist, l_wse, m_wse, s_wse, l_sat, l_err = vswot_data(yyyy,mm,dd) 
 	if obs_name() == "CGLS":
-		xlist, ylist, l_wse, m_wse, s_wse, l_sat = CGLS_data(yyyy,mm,dd)
+		xlist, ylist, l_wse, m_wse, s_wse, l_sat, l_err = CGLS_data(yyyy,mm,dd)
 	if obs_name() == "SWOT":
-		xlist, ylist, l_wse, m_wse, s_wse, l_sat = swot_data(yyyy,mm,dd) 
+		xlist, ylist, l_wse, m_wse, s_wse, l_sat, l_err = swot_data(yyyy,mm,dd) 
 	#--------------
 	pnum=len(xlist)
 	# print ('xlist:',pnum, "l_wse:",len(l_wse))
@@ -521,9 +530,10 @@ def write_txt(inputlist):
 			mean_wse=m_wse[point]
 			std_wse=s_wse[point]
 			sat=l_sat[point]
-			line="%04d	%04d	%10.4f	%10.4f	%10.4f	%s\n"%(iix,iiy,wseo,mean_wse,std_wse,sat)
+			err=l_err[point]
+			line="%04d	%04d	%10.4f	%10.4f	%10.4f	%10.4f	%s\n"%(iix,iiy,wseo,mean_wse,std_wse,err,sat)
 			txtf.write(line)
-			print (line)
+			# print (line)
 	return 0
 #########################
 def prepare_obs(dir0="./"):
@@ -534,7 +544,7 @@ def prepare_obs(dir0="./"):
 	mk_dir(dir0)
 	#=========================
 	syear,smon,sday=starttime()
-	eyear,emon,eday=2001,1,1 #endtime()
+	eyear,emon,eday=endtime() #2001,1,1 #
 	start_dt=datetime.date(syear,smon,sday)
 	end_dt=datetime.date(eyear,emon,eday)
 	start=0
@@ -543,26 +553,26 @@ def prepare_obs(dir0="./"):
 	#-------
 	inputlist=[]
 	for day in np.arange(start,last):
-		target_dt=start_dt+datetime.timedelta(days=day)
+		target_dt=start_dt+datetime.timedelta(days=int(day))
 		yyyy='%04d' % (target_dt.year)
 		mm='%02d' % (target_dt.month)
 		dd='%02d' % (target_dt.day)
 		# print (yyyy,mm,dd) #,obs_dir
 		inputlist.append([yyyy,mm,dd,dir0])
 	# write text files parallel
-	# p=Pool(20)
-	# p.map(write_txt,inputlist)
-	# p.terminate()
-	map(write_txt,inputlist)
+	p=Pool(16)
+	p.map(write_txt,inputlist)
+	p.terminate()
+	# map(write_txt,inputlist)
 	return 0
 ####################################
 ############# parameters ###########
 ####################################
 def starttime():
-    return 2023,12,1
+    return 2023,1,1
 ####################################
 def endtime():
-    return 2024,11,30
+    return 2025,12,31
 ####################################
 def obs_list(): ## only for real observations
     # return "../dat/HydroWeb_alloc_amz_06min_QC0_simulation.txt"
@@ -571,7 +581,8 @@ def obs_list(): ## only for real observations
 	# return "../dat/HydroWeb_alloc_conus_06min_org.txt"
 	# return "../dat/HydroWeb_alloc_conus_06min_DIR.txt"
 	# return "../dat/CGLS_alloc_conus_06min_DIR.txt"
-	return "../dat/CGLS_alloc_conus_06min_org.txt"
+	# return "../dat/CGLS_alloc_conus_06min_org.txt"
+	return "/home/revelnil/AltiMaP/out/biased_removed_altimetry_glb_15min_20261006.txt"
 ####################################
 def HydroWeb_list(): ### not used 
     # return "../dat/HydroWeb_alloc_amz_06min_QC0_simulation.txt"
@@ -579,13 +590,14 @@ def HydroWeb_list(): ### not used
 	# return "../dat/HydroWeb_alloc_conus_06min_org.txt"
 	# return "../dat/HydroWeb_alloc_conus_06min_DIR.txt"
 	# return "../dat/CGLS_alloc_conus_06min_DIR.txt"
-	return "../dat/CGLS_alloc_conus_06min_org.txt"
+	# return "../dat/CGLS_alloc_conus_06min_org.txt"
+	return "/home/revelnil/AltiMaP/out/biased_removed_altimetry_glb_15min_20261006.txt"
 ####################################
 def obs_name():
-    # return "HydroWeb"
+    return "HydroWeb"
 	# return "vSWOT"
 	# return "CGLS"
-	return "SWOT"
+	# return "SWOT"
 ####################################
 def obs_dir():
     # return "/cluster/data7/menaka/HydroDA/obs/HydroWeb"
@@ -598,14 +610,16 @@ def obs_dir():
 	# return "/cluster/data6/menaka/CaMa-H08/out/obs_rivwth"
 	# return "/cluster/data6/menaka/CaMa-H08/out/obs_rivman"
 	# return "/cluster/data6/menaka/CaMa-H08/out/obs_fldhgt"
-	return "/cluster/data6/menaka/CaMa-H08/out/obs_corr_all_001"
+	# return "/cluster/data6/menaka/CaMa-H08/out/obs_corr_all_001"
+	return "/storage/revelnil/DATA/waterlevel/Hydroweb/river"
 ####################################
 def dam_list():
 	return "../dat/dam_glb_15min.txt"
 	# return "../dat/dam_conus_06min.txt"
 ####################################
 def CaMa_dir():
-	return "/cluster/data6/menaka/CaMa-Flood_v4"
+	# return "/cluster/data6/menaka/CaMa-Flood_v4"
+	return "/storage/revelnil/CaMa-Flood_v4"
     # directory of CaMa-Flood
     # indicate the directory of ./map or ./src and other folders
 ####################################
@@ -634,7 +648,9 @@ def out_dir(): ### not used --> give as direct input @L536
 	# return "/cluster/data7/menaka/HydroDA/obs/SWOT_CaMaH08_org"
 	# return "/cluster/data7/menaka/HydroDA/obs/SWOT_CaMaH08_rivhgt"
 	# return "/cluster/data7/menaka/HydroDA/obs/SWOT_CaMaH08_fldhgt"
-	return "/cluster/data7/menaka/HydroDA/obs/SWOT_CaMaH08_all"
+	# return "/cluster/data7/menaka/HydroDA/obs/SWOT_CaMaH08_all"
+	# return "/cluster/data7/menaka/HydroDA/obs/CGLS_conus_06min_DIR"
+	return "/cluster/data7/menaka/HydroDA/obs/CGLS_conus_06min_DIR"
 ####################################
 if __name__ == "__main__":
 	print ("prepare observations")
@@ -647,6 +663,7 @@ if __name__ == "__main__":
 	# prepare_obs("/cluster/data7/menaka/HydroDA/obs/SWOT_CaMaH08_rivwth") # for SWOTH08 rivwth corrupt
 	# prepare_obs("/cluster/data7/menaka/HydroDA/obs/SWOT_CaMaH08_rivman") # for SWOTH08 rivman corrupt
 	# prepare_obs("/cluster/data7/menaka/HydroDA/obs/SWOT_CaMaH08_fldhgt") # for SWOTH08 fldhgt corrupt
-	prepare_obs("/cluster/data7/menaka/HydroDA/obs/SWOT_CaMaH08_all_001") # for SWOTH08 all parameters corruption
+	# prepare_obs("/cluster/data7/menaka/HydroDA/obs/SWOT_CaMaH08_all_001") # for SWOTH08 all parameters corruption
 	# prepare_obs("/cluster/data7/menaka/HydroDA/obs/CGLS_conus_06min_DIR") # CGLS for CONUS for DIR
 	# prepare_obs("/cluster/data7/menaka/HydroDA/obs/CGLS_conus_06min") # CGLS for CONUS
+	prepare_obs("/storage/revelnil/DA_obs_data/Hydroweb_glb_15min") # Hydrodweb for global 15min

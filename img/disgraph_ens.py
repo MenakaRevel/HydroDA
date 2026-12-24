@@ -25,10 +25,10 @@ sys.path.append('../etc/')
 #===============================================================================
 # Experiment name
 #===============================================================================
-experiment="ANO_WSE_ERA5_SWOT_004" #"NOM_WSE_ERA5_CGLS_062" 
+experiment="ANO_WSE_ERA5_SWOT_Q0" #"NOM_WSE_ERA5_CGLS_062" 
 #===============================================================================
 # assim_out="../out/"+experiment
-assim_out="/cluster/data6/menaka/HydroDA/out/"+experiment
+assim_out="/storage/revelnil/HydroDA/out/"+experiment
 # assim_out="/cluster/data7/menaka/HydroDA/out/"+experiment
 # assim_out="/cluster/data8/menaka/HydroDA/out/"+experiment
 print (assim_out)
@@ -195,8 +195,8 @@ nx     = int(list(filter(None, re.split(" ",lines[0])))[0])
 ny     = int(list(filter(None, re.split(" ",lines[1])))[0])
 gsize  = float(list(filter(None, re.split(" ",lines[3])))[0])
 #----
-syear,smonth,sdate=pm.starttime() #2016,1,1 #
-eyear,emonth,edate=2024,11,1 #pm.endtime()  #2024,2,1 #2019,1,1 #2020,1,1 # 
+syear,smonth,sdate=2023,4,1 #pm.starttime() #2016,1,1 #
+eyear,emonth,edate=2023,12,31 #pm.endtime()  #2024,2,1 #2019,1,1 #2020,1,1 # 
 #month=1
 #date=1
 start_dt=datetime.date(syear,smonth,sdate)
@@ -212,10 +212,10 @@ nbdays=int(last)
 #else:
 #    last=365
 
-# q_data='grdc'
-q_data='hydat'
+q_data='grdc'
+# q_data='hydat'
 
-ncpus=20
+ncpus=40
 #last=89
 N=int(last)
 print ("days: ",N)
@@ -232,20 +232,20 @@ river=[]
 # rivernames  = ["AMAZON"]
 # rivernames  = ["LENA","NIGER","CONGO","OB","MISSISSIPPI","MEKONG","AMAZON","IRRAWADDY","VOLGA","NIGER","YUKON","DANUBE"] #,"INDUS"] #["AMAZONAS"]#["CONGO"]#
 # rivernames  = ["AMAZON", "MISSISSIPPI","MEKONG", "VOLGA", "COLORADO","MISSOURI","NIGER"]
-#rivernames  = ["AMAZON"]
+rivernames  = ["AMAZON"]
 # rivernames  = ["COLORADO"]
 # rivernames  = ["CHURCHILL"]
 # rivernames = ["SAINT LAWRENCE","OHIO","CONNECTICUT","MISSOURI","MISSISSIPPI","COLORADO","CHURCHILL"]
 # rivernames = grdc.grdc_river_name_v396()
 # rivernames = ['LIARD','MACKENZIE','PEACE','SLAVE','ARCTIC RED']
-rivernames = ['MACKENZIE']
+# rivernames = ['MACKENZIE']
 for rivername in rivernames:
     if q_data == 'grdc':
-        grdc_id,station_loc,x_list,y_list = grdc.get_grdc_loc_v396(rivername,fname=pm.CaMa_dir() + "/map/"+pm.mapname()+"/grdc_loc.txt")
+        grdc_id,station_loc,x_list,y_list = grdc.get_grdc_loc_v396(rivername,fname=pm.CaMa_dir() + "/map/"+pm.mapname()+"/GRDC_alloc.txt")
     elif q_data == 'hydat':
         grdc_id,station_loc,x_list,y_list = hdat.get_hydat_loc(rivername)
     else:
-        grdc_id,station_loc,x_list,y_list = grdc.get_grdc_loc_v396(rivername,fname=pm.CaMa_dir() + "/map/"+pm.mapname()+"/grdc_loc.txt")
+        grdc_id,station_loc,x_list,y_list = grdc.get_grdc_loc_v396(rivername,fname=pm.CaMa_dir() + "/map/"+pm.mapname()+"/GRDC_alloc.txt")
     print (rivername, grdc_id,station_loc)
     river.append([rivername]*len(station_loc))
     staid.append(grdc_id)
@@ -308,20 +308,23 @@ def read_data(inputlist):
     target_dt=datetime.date(year,mon,day)
     dt=(target_dt-start_dt).days
     # corrpted
-    fname=assim_out+"/assim_out/outflw/open/outflw"+yyyy+mm+dd+"_"+numch+".bin"
+    # fname=assim_out+"/assim_out/outflw/open/outflw"+yyyy+mm+dd+"_"+numch+".bin"
+    fname=assim_out+"/assim_out/outflw/assim/outflw"+yyyy+mm+dd+"_"+numch+".bin"
     print ("\t---- reading file ->", fname)
     #fname=assim_out+"/assim_out/rivout/open/rivout"+yyyy+mm+dd+"_"+numch+".bin"
-    opnfile=np.fromfile(fname,np.float32).reshape([ny,nx])
+    # opnfile=np.fromfile(fname,np.float32).reshape([ny,nx])
     # assimilated
     fname=assim_out+"/assim_out/outflw/assim/outflw"+yyyy+mm+dd+"_"+numch+".bin"
     #fname=assim_out+"/assim_out/rivout/assim/rivout"+yyyy+mm+dd+"_"+numch+".bin"
     print ("\t---- reading file ->", fname)
     asmfile=np.fromfile(fname,np.float32).reshape([ny,nx])
+    opnfile=asmfile
     #-------------
     for point in np.arange(pnum):
         # print ('\t\t',point, q_data, pname[point])
         if q_data=='grdc':
-            ix1,iy1,ix2,iy2=grdc.get_grdc_station_v396(pname[point],fname=pm.CaMa_dir() + "/map/"+pm.mapname()+"/grdc_loc.txt")
+            # ix1,iy1,ix2,iy2=grdc.get_grdc_station_v396(pname[point],fname=pm.CaMa_dir() + "/map/"+pm.mapname()+"/GRDC_alloc.txt")
+            ix1,iy1,ix2,iy2=grdc.get_grdc_id_v396(pname[point],fname=pm.CaMa_dir() + "/map/"+pm.mapname()+"/GRDC_alloc.txt")
         elif q_data=='hydat':
             ix1,iy1,ix2,iy2=hdat.get_hdat_station(pname[point])
             # print (ix1,iy1,ix2,iy2)
@@ -502,7 +505,7 @@ def make_fig(point):
 #        plt.plot(np.arange(start,last),opn[:,num,point],label="corrupted",color="blue",linewidth=0.3,alpha=0.5)
 #        plt.plot(np.arange(start,last),asm[:,num,point],label="assimilated",color="red",linewidth=0.3,alpha=0.5)
     # draw mean of ensembles
-    lines.append(ax1.plot(np.arange(start,last),np.mean(ma.masked_less(opn[:,:,point],0.0),axis=1),label="corrupted",color="#4dc7ec",linewidth=1.0,alpha=1,zorder=104)[0])
+    # lines.append(ax1.plot(np.arange(start,last),np.mean(ma.masked_less(opn[:,:,point],0.0),axis=1),label="corrupted",color="#4dc7ec",linewidth=1.0,alpha=1,zorder=104)[0])
     lines.append(ax1.plot(np.arange(start,last),np.mean(ma.masked_less(asm[:,:,point],0.0),axis=1),label="assimilated",color="#ff8021",linewidth=1.0,alpha=1,zorder=106)[0])
     #    plt.ylim(ymin=)
     # Make the y-axis label, ticks and tick labels match the line color.
@@ -516,30 +519,30 @@ def make_fig(point):
     #xxlist=np.linspace(0,N,(eyear-syear)+1)
     #xlab=np.arange(syear,eyear+1,1)
     #xxlab=[calendar.month_name[i][:3] for i in range(1,13)]
-    if eyear-syear <= 1:
-        dtt=1
-        dt=(emonth-smonth)+1
-        xxlist=np.linspace(0,N,dt,endpoint=True)
-        xxlab=[calendar.month_name[i][:3] for i in range(1,dt+1)]
-    elif eyear-syear > 5:
-        dtt=2
-        dt=int(math.ceil(((eyear-syear)+1)/2.0))
-        xxlist=np.linspace(0,N,dt,endpoint=True)
-        xxlab=np.arange(syear,eyear+1,dtt)
-    elif eyear-syear > 10:
-        dtt=5
-        dt=int(math.ceil(((eyear-syear)+1)/5.0))
-        xxlist=np.linspace(0,N,dt,endpoint=True)
-        xxlab=np.arange(syear,eyear+1,dtt)
-    else:
-        dtt=1
-        dt=(eyear-syear)+1
-        xxlist=np.linspace(0,N,dt,endpoint=True)
-        xxlab=np.arange(syear,eyear+1,dtt)
-    #
+    # if eyear-syear <= 1:
+    #     dtt=1
+    #     dt=(emonth-smonth)+1
+    #     xxlist=np.linspace(0,N,dt,endpoint=True)
+    #     xxlab=[calendar.month_name[i][:3] for i in range(1,dt+1)]
+    # elif eyear-syear > 5:
+    #     dtt=2
+    #     dt=int(math.ceil(((eyear-syear)+1)/2.0))
+    #     xxlist=np.linspace(0,N,dt,endpoint=True)
+    #     xxlab=np.arange(syear,eyear+1,dtt)
+    # elif eyear-syear > 10:
+    #     dtt=5
+    #     dt=int(math.ceil(((eyear-syear)+1)/5.0))
+    #     xxlist=np.linspace(0,N,dt,endpoint=True)
+    #     xxlab=np.arange(syear,eyear+1,dtt)
+    # else:
+    #     dtt=1
+    #     dt=(eyear-syear)+1
+    #     xxlist=np.linspace(0,N,dt,endpoint=True)
+    #     xxlab=np.arange(syear,eyear+1,dtt)
+    # #
     
-    ax1.set_xticks(xxlist)
-    ax1.set_xticklabels(xxlab,fontsize=10)
+    # ax1.set_xticks(xxlist)
+    # ax1.set_xticklabels(xxlab,fontsize=10)
     # Nash-Sutcllf calcuation
     NS1=NS(np.mean(asm[:,:,point],axis=1),org)
     NS2=NS(np.mean(opn[:,:,point],axis=1),org)

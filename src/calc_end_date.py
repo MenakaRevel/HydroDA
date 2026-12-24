@@ -61,8 +61,8 @@ else:
     next_d=date+1
 
 if obj=="year":
-    print next_y
+    print (next_y)
 if obj=="month":
-    print next_m
+    print (next_m)
 if  obj=="date":
-    print next_d
+    print (next_d)

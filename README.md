@@ -39,6 +39,12 @@ sh compile.sh "yes"
 qsub run_mool.sh
 ```
 ==========================================================
+Updates:
+1. convert python to version 3
+2. namelist match the CaMa-Flood v4
+3. single precesion restart file (will be modified soon)
+4. refactored codes for plotting
+==========================================================
 Reference:
 1. Revel, M., Yamazaki, D., & Kanae, S. (2018). Model Based Observation Localization Weighting Function for Amazon Mainstream. Journal of Japan Society of Civil Engineers, Ser. B1 (Hydraulic Engineering), 74(5), I_157-I_162. https://doi.org/10.2208/jscejhe.74.5_I_157
 2. Revel, M., Ikeshima, D., Yamazaki, D., & Kanae, S. (2019). A Physically Based Empirical Localization Method for Assimilating Synthetic SWOT Observations of a Continental-Scale River: A Case Study in the Congo Basin,Water, 11(4), 829. https://doi.org/10.3390/w11040829

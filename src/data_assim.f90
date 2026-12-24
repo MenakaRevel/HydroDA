@@ -24,6 +24,7 @@ real                            :: assimN,assimS,assimW,assimE,lat,lon
 !character(len=2)                :: swot_day
 !character(len=4)                :: patchid
 real,allocatable                :: global_xa(:,:,:) !swot_obs(:,:),
+real,allocatable                :: global_innov(:,:) ! innovation saved
 integer(kind=4)                 :: lon_cent,lat_cent,patch_size,patch_side,i,j,k,patch_nums,countR
 integer(kind=4)                 :: patch_start,patch_end,countnumber,targetpixel
 !integer*4                       :: S_lon_cent,S_lat_cent
@@ -39,7 +40,7 @@ real,allocatable                :: work(:),la(:),U(:,:),Dinv(:,:),VDVT(:,:),Dsqr
 integer,allocatable             :: isuppz(:)
 integer                         :: day!,E_retry
 !real,allocatable                :: randlist(:)
-real                            :: errexp
+real                            :: dXmean !errexp, 
 real,allocatable                :: K_(:,:)
 integer                         :: lwork,liwork ! added for large ensemble size
 
@@ -296,7 +297,8 @@ close(34)
 
 ! make ocean mask from nextx (1 is ocean; 0 is not ocean)
 ! ocean = (nextX==-9999) * (-1)
-ocean = (nextX<=0) * (-1)
+! ocean = (nextX<=0) * (-1)
+ocean = merge(1, 0, nextX <= 0)
 
 ! read river length
 fname=trim(adjustl(camadir))//"/map/"//trim(mapname)//"/rivlen.bin"
@@ -346,6 +348,7 @@ allocate(obs(lonpx,latpx),obs_err(lonpx,latpx),altitude(lonpx,latpx),mean_obs(lo
 write(78,*) "========================================================="
 print*, "read observations"
 write(78,*) "read observations"
+print*, "Read Observation"
 call read_observation(yyyymmdd,lonpx,latpx,obs,obs_err,mean_obs,std_obs)
 
 ! inflation parameter
@@ -454,6 +457,7 @@ do num=1,ens_num
         write(*,*) "no x :", fname
         write(82,*) "no x at:", fname
         write(78,*) "no x at:", fname
+        stop "no file"
     end if
     close(34)
 end do
@@ -541,10 +545,11 @@ close(34)
 !end if
 !close(34)
 
-allocate(global_xa(lonpx,latpx,ens_num),global_null(lonpx,latpx))!,global_count(lonpx,latpx)
-global_xa = 0
+allocate(global_xa(lonpx,latpx,ens_num),global_null(lonpx,latpx),global_innov(lonpx,latpx))!,global_count(lonpx,latpx)
+global_xa = 0.0
 !global_count = 0
 global_null = 0.0
+global_innov = 0.0
 
 ! add ERROR to Observation
 !globaltrue=globaltrue+errrand
@@ -566,15 +571,15 @@ write(78,*) "Assimilation of each grid"
 ! parallel calculation
 ! errflg=0
 !$omp parallel default(none)&
-!$omp& shared(lon_cent,assimW,assimE,assimN,assimS,ocean,rivwth,rivhgt,obs_mask,patch_size,ens_num,&
+!$omp& shared(lon_cent,assimW,assimE,assimN,assimS,ocean,rivwth,rivhgt,patch_size,ens_num,& !obs_mask
 !$omp& patch_nums,nextX,nextY,nextdst,errfix, &
-!$omp& swot_obs,globalx,globaltrue,global_xa,global_null) &
-!$omp& private(lat_cent,lat,lon,llon,llat,fname,fn,ios,weightage, &
+!$omp& globalx,globaltrue,global_xa,global_null,global_innov) & !swot_obs,
+!$omp& private(lat_cent,lat,lon,llon,llat,fname,ios,weightage, & !fn,
 !$omp& lag,xlist,ylist,wgt,countnum,j,i,i_m,j_m,lag_dist,target_pixel,xt, &
-!$omp& local_ocean,local_river,local_lag,local_wgt,local_sat,local_obs, &
+!$omp& local_lag,local_wgt,local_sat,local_obs, & !local_ocean,local_river,
 !$omp& xf,errflg,ovs,H,Ef,xf_m,R,Rdiag,countR,wt,W,VDVT,Pa,Pasqr, &
 !$omp& UNI,la_p,U_p,HETRHE,VDVTmax,work,iwork,ifail,m,info,U,la,Dinv,Dsqr,info2,yo, &
-!$omp& Wvec,xa,EfW,K_,num,rho)
+!$omp& Wvec,xa,EfW,K_,num,rho,dXmean)
 !$omp do
 do lon_cent = int((assimW-west)*(1.0/gsize)+1),int((assimE-west)*(1.0/gsize)),1
   do lat_cent = int((north-assimN)*(1.0/gsize)+1),int((north-assimS)*(1.0/gsize)),1
@@ -641,7 +646,7 @@ do lon_cent = int((assimW-west)*(1.0/gsize)+1),int((assimE-west)*(1.0/gsize)),1
         end if
         !============================
         write(79,*)"patch dimesion",patch_start,patch_end,target_pixel,countnum
-        !write(*,*)"patch dimesion",patch_start,patch_end,target_pixel,countnum
+        !debug write(*,*)"patch dimesion",patch_start,patch_end,target_pixel,countnum
         !----------------------------
         ! read local satellite values
         allocate(local_sat(countnum))
@@ -720,7 +725,8 @@ do lon_cent = int((assimW-west)*(1.0/gsize)+1),int((assimE-west)*(1.0/gsize)),1
         local_obs=0
 
         ! satellite observation 
-        local_obs=(local_sat/=-9999.0)*(-1) ! .true.=1 or .false.=0
+        ! local_obs=(local_sat/=-9999.0)*(-1) ! .true.=1 or .false.=0
+        local_obs = merge(1, 0, local_sat /= -9999.0)
         write(72,*) lon_cent,lat_cent,lat,lon,local_obs
         write(79,*) "satellite observations",lon_cent,lat_cent,lat,lon,local_obs
 
@@ -762,7 +768,7 @@ do lon_cent = int((assimW-west)*(1.0/gsize)+1),int((assimE-west)*(1.0/gsize)),1
         if(sum(local_obs)==0)then
             !xa=xf
             errflg=1
-            !write(*,*) "error",errflg
+            !debug write(*,*) "error",errflg !debug 
             write(82,*) lat,lon,"error",errflg
             goto 9999
         end if
@@ -776,7 +782,8 @@ do lon_cent = int((assimW-west)*(1.0/gsize)+1),int((assimE-west)*(1.0/gsize)),1
         !=========
         ! print*, "******************",lon_cent,lat_cent,"*******************"
         write(78,*) "size",countnum
-        write(78,*) "local obs",sum((local_obs/=0)*(-1))
+        ! write(78,*) "local obs",sum((local_obs/=0)*(-1))
+        write(78,*) "local obs", count(local_obs /= 0)
 
         ! inflation parameter
         if (rho_fixed==-1.0) then
@@ -929,8 +936,8 @@ do lon_cent = int((assimW-west)*(1.0/gsize)+1),int((assimE-west)*(1.0/gsize)),1
         if (m<ens_num)then
             errflg=2
             !write(78,*) "~~~ m<ens_num ~~~ m=",m
-            ! write(*,*) "~~~ m<ens_num ~~~ m=",m,info
-            ! write(*,*) real(ens_num-1.)*UNI/rho+HETRHE
+            !debug write(*,*) "~~~ m<ens_num ~~~ m=",m,info !debug
+            !debug write(*,*) real(ens_num-1.)*UNI/rho+HETRHE !debug
             print*, "====== ERROR m<ens_num ======"," m= ", m , errflg
             print*, "forcast:",sum(xf(target_pixel,:))/(ens_num+1e-20), xf(target_pixel,:)
             !xa=xf
@@ -985,6 +992,7 @@ do lon_cent = int((assimW-west)*(1.0/gsize)+1),int((assimE-west)*(1.0/gsize)),1
                 W(:,i) = Wvec + sqrt(ens_num-1.)*Pasqr(:,i)
             end do
 
+            dXmean = dot_product(Ef(target_pixel,:),Wvec)
             deallocate(Wvec)
         else
             !write(78,*) "NG INFO"
@@ -1014,9 +1022,21 @@ do lon_cent = int((assimW-west)*(1.0/gsize)+1),int((assimE-west)*(1.0/gsize)),1
         !write(*,*) "xa:",xa
         ! check center pixel ====================================
         !write(*,*) "errfix:", errfix, obserrrand(lon_cent,lat_cent)
-        ! write(*,*) "true   :",xt(target_pixel)
-        ! print*, "forcast:",sum(xf(target_pixel,:))/(ens_num+1e-20)
-        ! print*, "assimil:",sum(xa(target_pixel,:))/(ens_num+1e-20)
+        if (xt(target_pixel) /= -9999) then
+            print* , "==========", lon_cent,lat_cent, "==========" !debug
+            print*, "Innovation:",yo-matmul(H,xf_m)!debug
+            print*, "Innovation at Target Pixel:",dXmean!debug
+            print*, "true   :",xt(target_pixel)    !debug
+            print*, "forcast:",sum(xf(target_pixel,:))/(ens_num+1e-20) !debug
+            print*, "assimil:",sum(xa(target_pixel,:))/(ens_num+1e-20) !debug
+        end if
+
+        write(79,*) "==========", lon_cent,lat_cent, "==========" !debug
+        write(79,*) "Innovation:",yo-matmul(H,xf_m)!debug
+        write(79,*) "Innovation at Target Pixel:",dXmean!debug
+        write(79,*) "true   :",xt(target_pixel)    !debug
+        write(79,*) "forcast:",sum(xf(target_pixel,:))/(ens_num+1e-20) !debug
+        write(79,*) "assimil:",sum(xa(target_pixel,:))/(ens_num+1e-20) !debug
 
 
         ! write(78,*) "true   :",xt(target_pixel)
@@ -1102,6 +1122,8 @@ do lon_cent = int((assimW-west)*(1.0/gsize)+1),int((assimE-west)*(1.0/gsize)),1
             end if
         end do
         global_null(lon_cent,lat_cent) = 1.0
+        !!! save the innovation
+        global_innov(lon_cent,lat_cent) = dXmean
 !        if (sum(K_) > real(ens_num)) then 
 !            global_null(lon_cent,lat_cent) = 0.0
 !        end if
@@ -1195,6 +1217,16 @@ else
 end if
 close(35)
 
+! save innovation 
+fname=trim(adjustl(expdir))//"/innovation/innovation"//yyyymmdd//".bin"
+open(35,file=fname,form="unformatted",access="direct",recl=4*lonpx*latpx,status="replace",iostat=ios)
+if(ios==0)then
+    write(35,rec=1) global_innov
+else
+    write(*,*) "no global_innov"
+end if
+close(35)
+
 
 !write(*,*) "L.531"
 
@@ -1209,7 +1241,7 @@ close(82)
 deallocate(rivwth,rivhgt,fldhgt,rivlen,nextdst,lons,lats,elevtn,weightage,storage,parm_infl)
 deallocate(nextX,nextY,ocean,countp,targetp)
 deallocate(obs,obs_err,altitude,mean_obs,std_obs)
-deallocate(global_xa,globalx,ens_xa,global_null)!,obs_mask)
+deallocate(global_xa,globalx,ens_xa,global_null,global_innov)!,obs_mask)
 deallocate(meanglobalx,stdglobalx,meanglobaltrue,stdglobaltrue)
 end program data_assim
 !*****************************************************************
@@ -1220,7 +1252,7 @@ integer                             :: ix,iy,nx,ny,ios
 character(len=128)                  :: fname,sat
 character(len=8)                    :: yyyymmdd
 real,dimension(nx,ny)               :: obs,obs_err,mean_obs,std_obs
-real                                :: wse,mean,std,obs_error
+real                                :: wse,mean,std,err,obs_error
 !--
 obs=-9999.0
 obs_err=-9999.0
@@ -1234,12 +1266,13 @@ std_obs=-9999.0
         goto 1090
     end if
 1000 continue
-    read(11,*,end=1090) ix, iy, wse, mean, std, sat
+    read(11,*,end=1090) ix, iy, wse, mean, std, err, sat
     ! print*, yyyymmdd, ix, iy, wse, trim(sat)
     obs(ix,iy)=wse
-    obs_err(ix,iy)=obs_error(sat)
+    obs_err(ix,iy)=err !obs_error(sat)
     mean_obs(ix,iy)=mean
     std_obs(ix,iy)=std
+    ! print* , wse, mean, std, err
     goto 1000
 1090 continue
 return

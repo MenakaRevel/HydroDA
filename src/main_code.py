@@ -1,4 +1,4 @@
-#!/opt/local/bin/python
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
 #libralies
@@ -72,7 +72,7 @@ def main_act():
 
     # run daily simulations
     for day in np.arange(days_count):
-        running_dt=start_dt+datetime.timedelta(days=day)
+        running_dt=start_dt+datetime.timedelta(days=int(day))
         yyyy='%04d' % (running_dt.year)
         mm='%02d' % (running_dt.month)
         dd='%02d' % (running_dt.day)
@@ -204,7 +204,7 @@ def spin_up(): #used
     dir2=pm.CaMa_dir()
     cpunums = pm.cpu_nums()
     yyyy = "%04d"%(pm.spinup_end_year())
-    print (pm.spinup_mode())
+    # print (pm.spinup_mode())
     if pm.spinup_mode()==3 or pm.spinup_mode()==4: # added flag 4 to copy restart
         return 0
 
@@ -223,7 +223,7 @@ def spin_up(): #used
     p.map(spinup_loop,inputlist)
     p.terminate()
 
-    print "======================= end spinup =========================="
+    print ("======================= end spinup ==========================")
 
     return 0
 ###########################
@@ -241,7 +241,7 @@ def spinup_loop(inputlist):
     cal=pm.calibrate()
     corrupt=pm.corrupt()
     option=pm.option()
-    print  ("%s for %03d"%(loop,int(ens_num)))
+    # print  ("%s for %03d"%(loop,int(ens_num)))
     os.system("source "+pm.DA_dir()+"/src/spin_up.sh "+str(yyyy)+" "+str(loop)+" "+ens_num+" "
     +dir2+" "+str(cpunums)+" "+str(run_name)+" "+str(exp_dir)+" "+str(mapname)+" "+str(cal)
     +" "+str(option)) #+str(corrupt)+" "
@@ -263,14 +263,14 @@ def one_day_sim(inputlist):
     bef_mm='%02d' %bef_dt.month
     bef_dd='%02d' %bef_dt.day
 
-    print ("oneday loop for",yyyy,mm,dd,ens_num,looptype)
+    # print ("oneday loop for",yyyy,mm,dd,ens_num,looptype)
     dir2=pm.CaMa_dir()
     #if looptype=="true":
     #    distopen="1.0"
     #else:
     #    distopen=str(pm.distopen())
 
-    print (yyyy+" "+mm+" "+dd+" "+ens_num+" "+dir2+" "+looptype)
+    # print (yyyy+" "+mm+" "+dd+" "+ens_num+" "+dir2+" "+looptype)
     cpunums = pm.cpu_nums()
     exp_dir="./" #pm.DA_dir()+"/out/"+pm.experiment()
     mapname=pm.mapname()
@@ -314,7 +314,7 @@ def copy_corrupted_restart(inputlist):
     os.system("cp "+fname+" ./CaMa_in/restart/open/restart"+n_yyyy+n_mm+n_dd+"C"+numch+".bin.pth") 
     ## CaMa-Flood v4.1
     # copy_stoonly(fname,"./CaMa_in/restart/open/restart"+n_yyyy+n_mm+n_dd+"C"+numch+".bin")
-    print ("copy restart",n_yyyy,n_mm,n_dd,"C"+numch)
+    # print ("copy restart",n_yyyy,n_mm,n_dd,"C"+numch)
     return 0
 ###########################
 def copy_stoonly(iname,oname): # for CaMa_Flood v395b
@@ -338,7 +338,7 @@ def data_assim(yyyy,mm,dd): # new data assimilation function (2020/05/18)
     os.environ['OMP_NUM_THREADS']=parallels
     #os.system("export $OMP_NUM_THREADS=%d"%(pm.para_nums()*pm.cpu_nums()))
     exp_dir="./" #pm.DA_dir()+"/out/"+pm.experiment()
-    print (pm.ens_mem(pm.mode()))
+    # print (pm.ens_mem(pm.mode()))
     thisday=datetime.date(int(yyyy),int(mm),int(dd))
     nxt_day=thisday+datetime.timedelta(days=1)
     nyear=nxt_day.year
@@ -409,7 +409,7 @@ def make_initial_restart_one(): # updated the name
     spinup_true="%04d%2d%02dT000"%(pm.spinup_end_year(),pm.spinup_end_month(),pm.spinup_end_date())
     #os.system("cp ./CaMa_out/"+spinup_true+"/restart"+yyyy+mm+dd+".bin ./CaMa_in/restart/true/restart"+yyyy+mm+dd+"T000.bin")
     copy_stoonly("./CaMa_out/"+spinup_true+"/restart"+yyyy+mm+dd+".bin","./CaMa_in/restart/true/restart"+yyyy+mm+dd+"T000.bin")
-    print "cp ./CaMa_out/"+spinup_true+"/restart"+yyyy+mm+dd+".bin ./CaMa_in/restart/true/restart"+yyyy+mm+dd+"T000.bin"
+    # print ("cp ./CaMa_out/"+spinup_true+"/restart"+yyyy+mm+dd+".bin ./CaMa_in/restart/true/restart"+yyyy+mm+dd+"T000.bin")
     spinup_open=spinup_true
     #spinup_open="%04d%2d%02dC%03d"%(pm.spinup_end_year(),pm.spinup_end_month(),pm.spinup_end_date(),1)
     for num in np.arange(1,pm.ens_mem()+1):
@@ -482,6 +482,9 @@ def initial(): #used
     # inflation parameter
     mkdir("inflation")
 
+    # innovation
+    mkdir("innovation")
+
     os.system("touch assim_out/__init__.py")
     mkdir("logout")
 
@@ -518,7 +521,7 @@ def compile_func(): # old used
     os.system("ifort "+pm.DA_dir()+"/src/make_restart.f90 -o "+pm.DA_dir()+"/src/make_restart -O2 -assume byterecl -heap-arrays -nogen-interfaces -free -g -traceback  -lpthread -parallel")
     #os.system("ifort src/calc_stoerr.f90 -o src/calc_stoerr -O2 -assume byterecl")
 #    os.system("ifort src/make_rivout.f90 -o src/make_rivout -O2 -assume byterecl") 
-    print ("compile data assimilation codes...")
+    # print ("compile data assimilation codes...")
 #    os.system("source src/compileMKL.sh "+pm.MKLdir())
 #    os.system("ifort  src/make_corrupt_rivhgt.f90 -o src/make_corrupt_rivhgt -O3 -assume byterecl -heap-arrays -nogen-interfaces -free -mkl -mcmodel=large -shared-intel")
 #    os.system("ifort  src/data_assim_localpatch.f90 -o src/data_assim -O3 -assume byterecl -heap-arrays -nogen-interfaces -free -mkl=parallel -check bounds -g -fp-stack-check -g -traceback -lpthread -parallel") #-openmp")
@@ -567,9 +570,9 @@ def store_out(yyyy,mm,dd): # update on 2023/05/30
 
 #        if CA == "C": 
 #        # storing rivout
-#            for num in np.arange(1,pm.ens_mem()+1):
-#                numch = '%03d' % num 
-#                shutil.copy("./CaMa_out/"+yyyy+mm+dd+CA+numch+"/rivdph"+yyyy+".bin","assim_out/rivdph/"+looptype+"/rivdph"+yyyy+mm+dd+"_"+numch+".bin")
+#         for num in np.arange(1,pm.ens_mem()+1):
+#             numch = '%03d' % num 
+#             shutil.copy("./CaMa_out/"+yyyy+mm+dd+CA+numch+"/rivdph"+yyyy+".bin","assim_out/rivdph/"+looptype+"/rivdph"+yyyy+mm+dd+"_"+numch+".bin")
         
 
 #         # storing rivout
@@ -623,9 +626,9 @@ def make_restart(inputlist):
     #       floodplain outflow, river depth, flood plain storage
 
     # built in hold
-    print ("finish assimilating")
-    print ("built in hold")
-    print ("press enter")
+    # print ("finish assimilating")
+    # print ("built in hold")
+    # print ("press enter")
 
     # get the date of one day before
     bef_y=calc_odb(yyyy,mm,dd,"year")
@@ -655,7 +658,7 @@ def make_restart(inputlist):
     os.system("cp "+fname+" ./CaMa_in/restart/open/restart"+yyyy_n+mm_n+dd_n+"A"+numch+".bin.pth") 
     
 
-    print ("finish restarting",numch)
+    # print ("finish restarting",numch)
 ###########################
 def make_rivout(inputlist):
     # new version
@@ -706,7 +709,7 @@ def make_corrpt_rivhgt():
     return 0
 ###########################
 def intial_assim_rivhgt():
-    print "initialize elevation"
+    # print ("initialize elevation")
     for ens in np.arange(1,pm.ens_mem()+1):
       #shutil.copy(pm.CaMa_dir()+"/map/global_15min/rivhgt_%03dC.bin"%(ens),pm.CaMa_dir()+"/map/global_15min/rivhgt19910101_%03dA.bin"%(ens))
       shutil.copy(pm.CaMa_dir()+"/map/global_15min/rivhgt_%03dC.bin"%(ens),pm.CaMa_dir()+"/map/global_15min/rivhgt_%03dA.bin"%(ens))
@@ -714,7 +717,7 @@ def intial_assim_rivhgt():
     return 0
 ###########################
 def courrpt_rivhgt():
-    print "make_corrupt_rivhgt.f90"
+    # print ("make_corrupt_rivhgt.f90")s
     os.system("./src/make_corrupt_rivhgt "+str('%4d'%(pm.spinup_end_year()))+" "+str(pm.non_hgt)+" "+str(pm.ens_mem())+" "+pm.CaMa_dir())
     return 0
 ###########################
@@ -758,9 +761,9 @@ def make_corrupt_man():
   rivnum = np.fromfile(rivnum,np.int32).reshape(720,1440)
   #--
   corr_ens=np.ones([pm.manning_mem(),720,1440],np.float32)
-  print np.max(rivnum),np.shape(corr_ens)
+#   print (np.max(rivnum),np.shape(corr_ens))
   for num in np.arange(1,np.max(rivnum)):
-    print num
+    # print (num)
     index=np.where(rivnum==num)
     l=np.shape(index)[1]
     #--
@@ -773,16 +776,16 @@ def make_corrupt_man():
       f.write(line)
     f.close()
     # find covariances
-    print "/src/make_covariance "+str(num)+" "+str(l)+" "+str(pm.corruptman_std())+" "+pm.CaMa_dir()+"/"
+    # print ("/src/make_covariance "+str(num)+" "+str(l)+" "+str(pm.corruptman_std())+" "+pm.CaMa_dir()+"/")
     os.system("./src/make_covariance "+str(num)+" "+str(l)+" "+str(pm.corruptman_std())+" "+pm.CaMa_dir()+"/")
     # multivariate covariance
-    print "multivariate covariance"
+    # print ("multivariate covariance")
     mean=np.ones([l],np.float32)*pm.corruptman_base()
     covariance=np.fromfile("cov.bin",np.float32).reshape(l,l)
     corr_ens[:,index[0],index[1]]=multivariate_normal_sampler(mean,covariance,pm.manning_mem())
     #corr_ens[:,index[0],index[1]]=np.random.multivariate_normal(mean,covariance,pm.manning_mem())
    #--
-  print "make ensembles"
+#   print ("make ensembles")
   for ens in np.arange(1,pm.manning_mem()+1):
     fname="CaMa_out/corruptman%03d.bin"%(ens)
     corr_ens[ens-1].tofile(fname) 
@@ -796,9 +799,9 @@ def make_corrlated_man():
   rivnum = np.fromfile(rivnum,np.int32).reshape(720,1440)
 #--
   corr_ens=np.ones([720,1440],np.float32)
-  print np.max(rivnum),np.shape(corr_ens)
+  print (np.max(rivnum),np.shape(corr_ens))
   for num in np.arange(1,np.max(rivnum)):
-    print num
+    print (num)
     index=np.where(rivnum==num)
     l=np.shape(index)[1]
     #--
@@ -811,10 +814,10 @@ def make_corrlated_man():
       f.write(line)
     f.close()
     # find covariances
-    print "/src/make_covariance "+str(num)+" "+str(l)+" "+str(pm.corruptman_std())+" "+pm.CaMa_dir()+"/"
+    print ("/src/make_covariance "+str(num)+" "+str(l)+" "+str(pm.corruptman_std())+" "+pm.CaMa_dir()+"/")
     os.system("./src/make_covariance "+str(num)+" "+str(l)+" "+str(pm.corruptman_std())+" "+pm.CaMa_dir()+"/")
     # calculate covariance
-    print "calculate covariance"
+    print ("calculate covariance")
     mean=np.ones([l],np.float32)*pm.corruptman_base()
     covariance=np.fromfile("cov.bin",np.float32).reshape(l,l)
     #--
@@ -873,7 +876,7 @@ def cal_monthly_mean_ens(ens_num): #start_year,end_year,ens_num,months=24):
         count=np.zeros([ny,nx],np.float32)#.reshape([180,360])
         for day in np.arange(month*30,(month+1)*30):
             day_num=day-month*30
-            running_dt=start_dt+datetime.timedelta(days=day)
+            running_dt=start_dt+datetime.timedelta(days=int(day))
             yyyy='%04d' % (running_dt.year)
             mm='%02d' % (running_dt.month)
             dd='%02d' % (running_dt.day)
@@ -916,7 +919,7 @@ def cal_monthly_total(start_year,end_year,months=24,threshold=0.1):
         #count=np.zeros([ny,nx],np.float32)#.reshape([180,360])
         for day in np.arange(month*30,(month+1)*30):
             day_num=day-month*30
-            running_dt=start_dt+datetime.timedelta(days=day)
+            running_dt=start_dt+datetime.timedelta(days=int(day))
             yyyy='%04d' % (running_dt.year)
             mm='%02d' % (running_dt.month)
             dd='%02d' % (running_dt.day)
@@ -960,7 +963,7 @@ def cal_monthly_mean(start_year,end_year,months=24):
         count=np.zeros([ny,nx],np.float32)#.reshape([180,360])
         for day in np.arange(month*30,(month+1)*30):
             day_num=day-month*30
-            running_dt=start_dt+datetime.timedelta(days=day)
+            running_dt=start_dt+datetime.timedelta(days=int(day))
             yyyy='%04d' % (running_dt.year)
             mm='%02d' % (running_dt.month)
             dd='%02d' % (running_dt.day)
@@ -987,7 +990,7 @@ def direct_insert(yyyy,mm,dd,day):
         ens_char="%03d"%(ens_num)
         forcst=np.fromfile("CaMa_out/"+yyyy+mm+dd+"A"+ens_char+"/sfcelv"+yyyy+".bin",np.float32).reshape(720,1440) 
         assim=forcst*(1.0-mesh)+((sfcelv*mesh))#+rand[ens_num-1])
-        print np.shape(assim)
+        print (np.shape(assim))
         assim.tofile("assim_out/ens_xa/assim/"+yyyy+mm+dd+"_"+ens_char+"_xa.bin")
 #################################################################################
 def make_rivman():
@@ -1020,7 +1023,7 @@ def make_rivman():
         f.close()
         #---
         for line in lines[1::]:
-            line    = filter(None, re.split(" ",line))
+            line    = list(filter(None, re.split(" ",line)))
             riverid = float(line[0])
             lon     = int(line[1])
             lat     = int(line[2])
@@ -1072,7 +1075,7 @@ def make_rivman():
         # rivman
         rivman=np.ones([ny,nx],np.float32)*base_man
         rivman1=np.ones([ny,nx],np.float32)*base_man
-        print np.amax(rivnum)
+        print (np.amax(rivnum))
         for riv in np.arange(1,np.amax(rivnum)+1):
             #print riv
             num=float(riv)
@@ -1082,12 +1085,12 @@ def make_rivman():
                 subs=1
             else:
                 subs=np.amax(river)-int(round(num*1.0e3)) + 1
-            print subs
+            print (subs)
             rdlist=np.random.normal(1.0,0.25,subs)
             #print rdlist
             for i in np.arange(0,subs):
                 basin=int(round(num*1.0e3)+int(i))
-                print basin 
+                print (basin)
                 index=np.where(subbasin==basin)
                 rivman=ma.masked_where(subbasin==basin,rivman).filled(rdlist[i])
                 rivman1=ma.masked_where(subbasin==basin,rivman1).filled(rdlist[i])
@@ -1098,7 +1101,7 @@ def make_rivman():
                     #x=np.abs(norm.rvs(size=(len(index[0])))+1)
                     #x=np.random.normal(rdlist[i],0.1,len(index[0]))
                     x=np.ones([len(index[0])],np.float32)#*100.0#*rdlist[i]
-                    print len(x)
+                    print (len(x))
                     C=cov(index[0],index[1])#,0.01)
                     #print C
         #            try: #if method== 'cholesky':
@@ -1115,7 +1118,7 @@ def make_rivman():
                     evals, evecs = eigh(C)
                     c=np.dot(evecs, np.diag(np.sqrt(np.ma.masked_less(evals,0.0).filled(0.0))))
                     c=np.nan_to_num(c)
-                    print rdlist[i], np.mean(np.abs(np.dot(c,x)*base_man*rdlist[i]))
+                    print (rdlist[i], np.mean(np.abs(np.dot(c,x)*base_man*rdlist[i])))
                     rivman[index[0],index[1]]=np.abs(np.dot(c,x)*base_man)
         #--save rivman
         rivman.tofile(pm.CaMa_dir()+"/map/glb_15min/rivmanTRUE.bin")
@@ -1142,7 +1145,7 @@ def make_rivman():
         # rivman
         rivman=np.ones([ny,nx],np.float32)*base_man
         rivman1=np.ones([ny,nx],np.float32)*base_man
-        print np.amax(rivnum)
+        print (np.amax(rivnum))
         for riv in np.arange(1,np.amax(rivnum)+1):
             #print riv
             num=float(riv)
@@ -1152,12 +1155,12 @@ def make_rivman():
                 subs=1
             else:
                 subs=np.amax(river)-int(round(num*1.0e3)) + 1
-            print subs
+            print (subs)
             rdlist=np.random.normal(1.0,0.25,subs)
             #print rdlist
             for i in np.arange(0,subs):
                 basin=int(round(num*1.0e3)+int(i))
-                print basin 
+                print (basin)
                 index=np.where(subbasin==basin)
                 rivman=ma.masked_where(subbasin==basin,rivman).filled(rdlist[i])
                 rivman1=ma.masked_where(subbasin==basin,rivman1).filled(rdlist[i])
@@ -1168,7 +1171,7 @@ def make_rivman():
                     #x=np.abs(norm.rvs(size=(len(index[0])))+1)
                     #x=np.random.normal(rdlist[i],0.1,len(index[0]))
                     x=np.ones([len(index[0])],np.float32)#*100.0#*rdlist[i]
-                    print len(x)
+                    print (len(x))
                     C=cov(index[0],index[1])#,0.01)
                     #print C
         #            try: #if method== 'cholesky':
@@ -1185,7 +1188,7 @@ def make_rivman():
                     evals, evecs = eigh(C)
                     c=np.dot(evecs, np.diag(np.sqrt(np.ma.masked_less(evals,0.0).filled(0.0))))
                     c=np.nan_to_num(c)
-                    print rdlist[i], np.mean(np.abs(np.dot(c,x)*base_man*rdlist[i]))
+                    print (rdlist[i], np.mean(np.abs(np.dot(c,x)*base_man*rdlist[i])))
                     rivman[index[0],index[1]]=np.abs(np.dot(c,x)*base_man)
         #--save rivman
         rivman.tofile(pm.CaMa_dir()+"/map/glb_15min/rivmanTRUE.bin")
@@ -1196,7 +1199,6 @@ def make_rivman():
         base_man=pm.rivman_base()
         nmin=pm.rivman_min()#0.025
         nmax=pm.rivman_max()#0.035
-        # random values
         # considering the 3-sigma==99.7% of the range
         sigma=(nmax-base_man)/3.0
         rivman=np.random.normal(base_man,sigma,nx*ny).reshape(ny,nx)
@@ -1226,7 +1228,7 @@ def make_rivman():
         f.close()
         #---
         for line in lines[1::]:
-            line    = filter(None, re.split(" ",line))
+            line    = list(filter(None, re.split(" ",line)))
             riverid = float(line[0])
             lon     = int(line[1])
             lat     = int(line[2])
@@ -1280,7 +1282,7 @@ def make_rivman():
         f.close()
         #---
         for line in lines[1::]:
-            line    = filter(None, re.split(" ",line))
+            line    = list(filter(None, re.split(" ",line)))
             riverid = float(line[0])
             lon     = int(line[1])
             lat     = int(line[2])
@@ -1343,7 +1345,7 @@ def observation_error():
     rivlen=np.fromfile(pm.CaMa_dir()+"/map/glb_15min/rivlen.bin",np.float32).reshape(720,1440)
     rivwth=np.fromfile(pm.CaMa_dir()+"/map/glb_15min/rivwth_gwdlr.bin",np.float32).reshape(720,1440)
     nextx=(np.fromfile(pm.CaMa_dir()+"/map/glb_15min/nextxy.bin",np.int32).reshape(2,720,1440)[0]!=-9999)*1.0
-    rivlen=1.0 #rivlen*1.0e-3 #used as one kilmeter
+    rivlen=1.0 #rivlen*1.0e-3 #used as one kilimeter
     rivwth=rivwth*1.0e-3
     area=(k*rivlen)*(q*rivwth)
     obs_err=pm.ovs_err()*(1/(k*rivlen+1.0e-20))*(1/(q*rivwth+1.0e-20))*nextx
@@ -1422,7 +1424,7 @@ def prepare_input():
         #print "L1141"
         inputlist=[]
         for day in np.arange(start,last):
-            target_dt=start_dt+datetime.timedelta(days=day)
+            target_dt=start_dt+datetime.timedelta(days=int(day))
             yyyy='%04d' % (target_dt.year)
             mm='%02d' % (target_dt.month)
             dd='%02d' % (target_dt.day)
@@ -1472,7 +1474,7 @@ def prepare_input():
         #
         inputlist=[]
         for day in np.arange(start,last):
-            target_dt=start_dt+datetime.timedelta(days=day)
+            target_dt=start_dt+datetime.timedelta(days=int(day))
             yyyy='%04d' % (target_dt.year)
             mm='%02d' % (target_dt.month)
             dd='%02d' % (target_dt.day)
@@ -1545,7 +1547,7 @@ def prepare_input():
                     #distopen_range[:,iYY,iXX]=np.sort(rd.normal(distopen,diststd,pm.ens_mem()))
         #----------
         for day in np.arange(start,last):
-            target_dt=start_dt+datetime.timedelta(days=day)
+            target_dt=start_dt+datetime.timedelta(days=int(day))
             mon=int(target_dt.month)
             yyyy='%04d' % (target_dt.year)
             mm='%02d' % (target_dt.month)
@@ -1586,7 +1588,7 @@ def prepare_input():
         #print true_run
         inputlist=[]
         for day in np.arange(start,last):
-            target_dt=start_dt+datetime.timedelta(days=day)
+            target_dt=start_dt+datetime.timedelta(days=int(day))
             yyyy='%04d' % (target_dt.year)
             mm='%02d' % (target_dt.month)
             dd='%02d' % (target_dt.day)
@@ -1631,7 +1633,7 @@ def prepare_input():
         std=rd.normal(0,diststd,pm.ens_mem())
         std=std.astype(np.float32)
         for day in np.arange(start,last):
-            target_dt=start_dt+datetime.timedelta(days=day)
+            target_dt=start_dt+datetime.timedelta(days=int(day))
             yyyy='%04d' % (target_dt.year)
             mm='%02d' % (target_dt.month)
             dd='%02d' % (target_dt.day)
@@ -1676,7 +1678,7 @@ def prepare_input():
 
         inputlist=[]
         for day in np.arange(start,last):
-            target_dt=start_dt+datetime.timedelta(days=day)
+            target_dt=start_dt+datetime.timedelta(days=int(day))
             yyyy='%04d' % (target_dt.year)
             mm='%02d' % (target_dt.month)
             dd='%02d' % (target_dt.day)
@@ -1706,7 +1708,7 @@ def prepare_input():
 
         inputlist=[]
         for day in np.arange(start,last):
-            target_dt=start_dt+datetime.timedelta(days=day)
+            target_dt=start_dt+datetime.timedelta(days=int(day))
             yyyy='%04d' % (target_dt.year)
             mm='%02d' % (target_dt.month)
             dd='%02d' % (target_dt.day)
@@ -1846,9 +1848,9 @@ def save_statistic():
     if pm.input()=="E2O":
         os.system("cp -r "+pm.DA_dir()+"/dat/mean_sfcelv_"+pm.input()+"_"+pm.mapname()+"_1980-2014.bin ./assim_out/mean_sfcelv/mean_sfcelv.bin")
         os.system("cp -r "+pm.DA_dir()+"/dat/std_sfcelv_"+pm.input()+"_"+pm.mapname()+"_1980-2014.bin ./assim_out/mean_sfcelv/std_sfcelv.bin")
-        print "cp -r "+pm.DA_dir()+"/dat/mean_sfcelv_"+pm.input()+"_"+pm.mapname()+"_1980-2014.bin ./assim_out/mean_sfcelv/mean_sfcelv.bin"
+        print ("cp -r "+pm.DA_dir()+"/dat/mean_sfcelv_"+pm.input()+"_"+pm.mapname()+"_1980-2014.bin ./assim_out/mean_sfcelv/mean_sfcelv.bin")
     if pm.input()=="VIC_BC":
         os.system("cp -r "+pm.DA_dir()+"/dat/mean_sfcelv_"+pm.input()+"_"+pm.mapname()+"_1979-2013.bin ./assim_out/mean_sfcelv/mean_sfcelv.bin")
         os.system("cp -r "+pm.DA_dir()+"/dat/std_sfcelv_"+pm.input()+"_"+pm.mapname()+"_1979-2013.bin ./assim_out/mean_sfcelv/std_sfcelv.bin")
-        print "cp -r "+pm.DA_dir()+"/dat/mean_sfcelv_"+pm.input()+"_"+pm.mapname()+"_1979-2013.bin ./assim_out/mean_sfcelv/mean_sfcelv.bin"
+        print ("cp -r "+pm.DA_dir()+"/dat/mean_sfcelv_"+pm.input()+"_"+pm.mapname()+"_1979-2013.bin ./assim_out/mean_sfcelv/mean_sfcelv.bin")
     return 0
